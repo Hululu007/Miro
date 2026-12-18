@@ -1,17 +1,17 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/theme/reel_palette.dart';
 import '../../../core/widgets/reel_star.dart';
 import '../services/stream_url_sniffer.dart';
 
-/// 网页直连与视频流嗅探兜底页（基于 `flutter_inappwebview`）
+/// 网页直连与视频流嗅探兜底页（基于官方 `webview_flutter`，原生兼容 Android AGP 9 与 iOS/iPadOS SPM）
 ///
-/// - 在 Android / iOS / macOS 上内置 `InAppWebView`，拦截资源请求并注入前端嗅探脚本，
+/// - 在 Android / iOS / macOS 上内置 `WebViewWidget`，拦截跳转并注入 `ReelSniffer` 前端嗅探脚本，
 ///   实时捕获 `.m3u8` / `.mp4` / `.flv` / `.mpd` 播放流；
 /// - 捕获到直链后一键「交由 MPV 播放」返回流地址并接入原生 `media_kit` 播放器与精确计时；
-/// - 在不支持原生 WebView 的测试/Linux 无头环境下提供地址粘贴与流嗅探兜底，保障零崩溃。
+/// - 在不支持原生 WebView 的测试/Linux 环境下提供地址粘贴与流嗅探兜底，保障零崩溃。
 class WebViewSnifferScreen extends StatefulWidget {
   const WebViewSnifferScreen({
     super.key,
@@ -44,7 +44,7 @@ class WebViewSnifferScreen extends StatefulWidget {
 class _WebViewSnifferScreenState extends State<WebViewSnifferScreen> {
   late final TextEditingController _addressController;
   final List<String> _sniffedUrls = <String>[];
-  InAppWebViewController? _webViewController;
+  WebViewController? _webViewController;
   bool _loading = false;
 
   bool get _supportsNativeWebView {
@@ -61,6 +61,51 @@ class _WebViewSnifferScreenState extends State<WebViewSnifferScreen> {
     if (StreamUrlSniffer.isMediaStreamUrl(widget.initialUrl)) {
       _sniffedUrls.add(widget.initialUrl);
     }
+    if (_supportsNativeWebView) {
+      _initWebViewController();
+    }
+  }
+
+  void _initWebViewController() {
+    final controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'ReelSniffer',
+        onMessageReceived: (JavaScriptMessage msg) {
+          _recordCandidateUrl(msg.message);
+        },
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageStarted: (String url) {
+            _recordCandidateUrl(url);
+            if (mounted) {
+              setState(() {
+                _loading = true;
+                _addressController.text = url;
+              });
+            }
+          },
+          onPageFinished: (String url) async {
+            if (mounted) setState(() => _loading = false);
+            try {
+              await _webViewController?.runJavaScript(
+                StreamUrlSniffer.webViewHookScript,
+              );
+            } catch (_) {}
+          },
+          onNavigationRequest: (NavigationRequest req) {
+            _recordCandidateUrl(req.url);
+            return NavigationDecision.navigate;
+          },
+        ),
+      );
+
+    final startUrl = widget.initialUrl.startsWith('http')
+        ? widget.initialUrl
+        : 'about:blank';
+    controller.loadRequest(Uri.parse(startUrl));
+    _webViewController = controller;
   }
 
   @override
@@ -82,12 +127,14 @@ class _WebViewSnifferScreenState extends State<WebViewSnifferScreen> {
   void _navigateToAddress() {
     final raw = _addressController.text.trim();
     if (raw.isEmpty) return;
-    final normalized =
-        raw.startsWith('http://') || raw.startsWith('https://') ? raw : 'https://$raw';
+    final normalized = raw.startsWith('http://') || raw.startsWith('https://')
+        ? raw
+        : 'https://$raw';
     _recordCandidateUrl(normalized);
-    _webViewController?.loadUrl(
-      urlRequest: URLRequest(url: WebUri(normalized)),
-    );
+    final uri = Uri.tryParse(normalized);
+    if (uri != null) {
+      _webViewController?.loadRequest(uri);
+    }
   }
 
   @override
@@ -274,47 +321,10 @@ class _WebViewSnifferScreenState extends State<WebViewSnifferScreen> {
 
             // WebView 主视图（移动端真实内核 + 桌面/测试回退视图）
             Expanded(
-              child: _supportsNativeWebView
+              child: _webViewController != null
                   ? Stack(
                       children: <Widget>[
-                        InAppWebView(
-                          initialUrlRequest: URLRequest(
-                            url: WebUri(
-                              widget.initialUrl.startsWith('http')
-                                  ? widget.initialUrl
-                                  : 'about:blank',
-                            ),
-                          ),
-                          initialSettings: InAppWebViewSettings(
-                            javaScriptEnabled: true,
-                            mediaPlaybackRequiresUserGesture: false,
-                            allowsInlineMediaPlayback: true,
-                          ),
-                          onWebViewCreated: (controller) {
-                            _webViewController = controller;
-                            controller.addJavaScriptHandler(
-                              handlerName: 'onSniffedStream',
-                              callback: (args) {
-                                if (args.isNotEmpty && args.first is String) {
-                                  _recordCandidateUrl(args.first as String);
-                                }
-                              },
-                            );
-                          },
-                          onLoadStart: (_, _) {
-                            if (mounted) setState(() => _loading = true);
-                          },
-                          onLoadStop: (controller, _) async {
-                            if (mounted) setState(() => _loading = false);
-                            await controller.evaluateJavascript(
-                              source: StreamUrlSniffer.webViewHookScript,
-                            );
-                          },
-                          onLoadResource: (_, resource) {
-                            final url = resource.url?.toString();
-                            if (url != null) _recordCandidateUrl(url);
-                          },
-                        ),
+                        WebViewWidget(controller: _webViewController!),
                         if (_loading)
                           Positioned(
                             top: 0,

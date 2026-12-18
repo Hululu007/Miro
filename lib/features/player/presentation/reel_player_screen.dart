@@ -19,6 +19,7 @@ import '../../../data/db/app_database.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/db_enums.dart';
 import '../../../data/db/models/media_meta.dart';
+import '../../sources/presentation/webview_sniffer_screen.dart';
 import '../../sync/providers/sync_providers.dart';
 import '../engine/reel_media_engine.dart';
 import '../engine/sleep_guard_storage.dart';
@@ -289,6 +290,16 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
       activeSourceId: _activeSourceId,
       currentPositionSec: preservedPosition.inSeconds,
       currentStreamUrl: _snapshot.streamUrl,
+      mediaTitle: widget.mediaItem.title,
+      onSearchSources: () => ref
+          .read(sourceAggregatorProvider)
+          .searchAllEnabled(widget.mediaItem.title),
+      onOpenSniffer: () => WebViewSnifferScreen.open(
+        context: context,
+        initialUrl:
+            'https://www.google.com/search?q=${Uri.encodeQueryComponent(widget.mediaItem.title)}',
+        title: widget.mediaItem.title,
+      ),
     );
     if (selection == null || !mounted) return;
 

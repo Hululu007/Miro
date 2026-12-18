@@ -7,6 +7,7 @@ import '../../../core/utils/duration_formatter.dart';
 import '../../../core/widgets/reel_star.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/db/models/db_enums.dart';
+import '../../sources/models/source_models.dart';
 
 /// 切源选择结果（携带目标源名称与可选直链 URL，播放页将严格保留当前进度）
 @immutable
@@ -22,7 +23,7 @@ class SourceSwitchSelection {
   final String? streamUrl;
 }
 
-/// 无缝切源弹窗：列出已启用的开源影视源并支持直接输入 m3u8/mp4/本地路径交由 media_kit 播放
+/// 无缝切源弹窗：列出已启用的开源影视源、支持按片名即时检索源、一键打开网页流嗅探及直链输入
 class SourceSwitcherDialog extends StatefulWidget {
   const SourceSwitcherDialog({
     super.key,
@@ -30,12 +31,18 @@ class SourceSwitcherDialog extends StatefulWidget {
     required this.activeSourceId,
     required this.currentPositionSec,
     this.currentStreamUrl,
+    this.mediaTitle,
+    this.onSearchSources,
+    this.onOpenSniffer,
   });
 
   final List<VideoSource> sources;
   final String? activeSourceId;
   final int currentPositionSec;
   final String? currentStreamUrl;
+  final String? mediaTitle;
+  final Future<List<SourceSearchResult>> Function()? onSearchSources;
+  final Future<String?> Function()? onOpenSniffer;
 
   static Future<SourceSwitchSelection?> show({
     required BuildContext context,
@@ -43,6 +50,9 @@ class SourceSwitcherDialog extends StatefulWidget {
     required String? activeSourceId,
     required int currentPositionSec,
     String? currentStreamUrl,
+    String? mediaTitle,
+    Future<List<SourceSearchResult>> Function()? onSearchSources,
+    Future<String?> Function()? onOpenSniffer,
   }) {
     return showDialog<SourceSwitchSelection>(
       context: context,
@@ -52,6 +62,9 @@ class SourceSwitcherDialog extends StatefulWidget {
         activeSourceId: activeSourceId,
         currentPositionSec: currentPositionSec,
         currentStreamUrl: currentStreamUrl,
+        mediaTitle: mediaTitle,
+        onSearchSources: onSearchSources,
+        onOpenSniffer: onOpenSniffer,
       ),
     );
   }
@@ -78,6 +91,8 @@ class SourceSwitcherDialog extends StatefulWidget {
 
 class _SourceSwitcherDialogState extends State<SourceSwitcherDialog> {
   late final TextEditingController _urlController;
+  bool _searching = false;
+  List<SourceSearchResult> _searchHits = const <SourceSearchResult>[];
 
   @override
   void initState() {
@@ -91,6 +106,38 @@ class _SourceSwitcherDialogState extends State<SourceSwitcherDialog> {
   void dispose() {
     _urlController.dispose();
     super.dispose();
+  }
+
+  Future<void> _runSourceSearch() async {
+    final cb = widget.onSearchSources;
+    if (cb == null || _searching) return;
+    setState(() => _searching = true);
+    try {
+      final hits = await cb();
+      if (mounted) {
+        setState(() {
+          _searchHits = hits;
+          _searching = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Future<void> _launchSniffer() async {
+    final cb = widget.onOpenSniffer;
+    if (cb == null) return;
+    final capturedUrl = await cb();
+    if (capturedUrl != null && capturedUrl.trim().isNotEmpty && mounted) {
+      Navigator.of(context).pop(
+        SourceSwitchSelection(
+          sourceId: 'webview_sniffer',
+          sourceName: '网页嗅探直链',
+          streamUrl: capturedUrl.trim(),
+        ),
+      );
+    }
   }
 
   void _submitCustomUrl() {
@@ -250,6 +297,107 @@ class _SourceSwitcherDialogState extends State<SourceSwitcherDialog> {
                           );
                         }),
                       const SizedBox(height: 6),
+                      if (widget.onSearchSources != null ||
+                          widget.onOpenSniffer != null) ...<Widget>[
+                        Row(
+                          children: <Widget>[
+                            if (widget.onSearchSources != null)
+                              Expanded(
+                                child: GestureDetector(
+                                  key: const Key('source-switcher-search-btn'),
+                                  onTap: _searching ? null : _runSourceSearch,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: palette.borderStrong,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      _searching ? '检索中…' : '按片名检索源',
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: palette.text,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (widget.onSearchSources != null &&
+                                widget.onOpenSniffer != null)
+                              const SizedBox(width: 8),
+                            if (widget.onOpenSniffer != null)
+                              Expanded(
+                                child: GestureDetector(
+                                  key: const Key('source-switcher-sniff-btn'),
+                                  onTap: _launchSniffer,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(color: palette.accent),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      '网页嗅探抓流 ↗',
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: palette.accent,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (_searchHits.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 8),
+                          ..._searchHits.take(4).map(
+                                (hit) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: GestureDetector(
+                                    onTap: () => Navigator.of(context).pop(
+                                      SourceSwitchSelection(
+                                        sourceId: hit.sourceId,
+                                        sourceName:
+                                            '${hit.sourceName} · ${hit.episodeLabel}',
+                                        streamUrl: hit.streamUrl,
+                                      ),
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 7,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: palette.surfaceAlt,
+                                        border: Border.all(color: palette.accent),
+                                      ),
+                                      child: Text(
+                                        '▶ ${hit.title} (${hit.sourceName})',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: 'monospace',
+                                          fontSize: 10.5,
+                                          color: palette.text,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                        ],
+                        const SizedBox(height: 8),
+                      ],
                       Container(height: 1, color: palette.line),
                       const SizedBox(height: 10),
                       Text(

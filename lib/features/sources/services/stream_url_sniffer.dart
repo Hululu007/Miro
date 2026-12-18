@@ -55,7 +55,7 @@ class StreamUrlSniffer {
     return urls;
   }
 
-  /// 注入到 `InAppWebView` 中的前端流嗅探脚本（钩住 video.src / fetch / XHR）
+  /// 注入到 `WebViewWidget` 中的前端流嗅探脚本（钩住 video.src / fetch / XHR）
   static const String webViewHookScript = r'''
 (function() {
   if (window.__reelLogSnifferInstalled) return;
@@ -63,8 +63,8 @@ class StreamUrlSniffer {
   function report(url) {
     if (!url || typeof url !== 'string') return;
     if (/\.(m3u8|mp4|flv|mpd|webm)(\?|$)/i.test(url)) {
-      if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
-        window.flutter_inappwebview.callHandler('onSniffedStream', url);
+      if (window.ReelSniffer && window.ReelSniffer.postMessage) {
+        window.ReelSniffer.postMessage(url);
       }
     }
   }
