@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,18 +16,18 @@ import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/db_enums.dart';
 import '../../library/providers/library_providers.dart';
 import '../../sources/services/source_aggregator_service.dart';
-import '../../sync/models/vps_sync_config.dart';
+import '../../sync/models/cloud_sync_config.dart';
 import '../../sync/providers/sync_providers.dart';
+import 'widgets/cloud_sync_dialog.dart';
 import 'widgets/source_editor_dialog.dart';
-import 'widgets/vps_config_dialog.dart';
 
-/// 暗房设置中控台（完整版，严格对齐 docs/prototype.html 5.5 与 SPEC 3.6）
+/// 暗房设置中控台（严格对齐 docs/prototype.html 5.5 视觉风格，零装饰数字序号）
 ///
 /// 收纳全部 4 大设置板块（iPad 横屏自动双列排布）：
-/// 1. 外观与日夜双态（三套版画色系、真实封面版画滤镜、手动打板开关）
-/// 2. 10 枚片名前置徽标图鉴（含实时预览条与全局统一/按作品自动分配）
-/// 3. VPS 私有云增量同步、TMDB/Bangumi 接口配置与本地 JSON/CSV 一键导出
-/// 4. 开源影视源管理（规则源/WebDAV/嗅探）与一键全源测速自动排序
+/// - 外观与日夜双态（三套版画色系、真实封面版画滤镜、手动打板开关）
+/// - 10 枚片名前置徽标图鉴（实时预览条 + 全局统一 / 按作品自动分配）
+/// - 零知识加密云同步（放映密钥 Sync Code + Cloudflare Workers/R2 + 时间戳截图流量控制 + 本地 JSON/CSV 导出）
+/// - 开源影视源管理（规则源 / WebDAV / 嗅探）与一键全源测速自动排序
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -36,6 +37,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _previewEmblemId = ReelEmblems.all.first.id;
+  bool _revealSyncCode = false;
   bool _pingingSources = false;
   bool _exporting = false;
 
@@ -74,9 +76,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
   }
 
+  Future<void> _toggleCloudSync(bool next) async {
+    final code = await ref
+        .read(cloudSyncControllerProvider.notifier)
+        .setCloudSyncEnabled(next);
+    if (!mounted) return;
+    if (next) {
+      _showToast('已开启零知识云同步 · 放映密钥已就绪 ($code)');
+    } else {
+      _showToast('已暂停云端加密同步（本地数据不受影响）');
+    }
+  }
+
+  Future<void> _copySyncCode(String code) async {
+    if (code.trim().isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: code.trim()));
+    if (mounted) {
+      _showToast('已复制放映密钥至剪贴板，请妥善保存用于多端恢复');
+    }
+  }
+
   Future<void> _triggerSync() async {
     final res = await ref
-        .read(vpsSyncControllerProvider.notifier)
+        .read(cloudSyncControllerProvider.notifier)
         .syncNow(forcePush: true);
     if (mounted) {
       _showToast(res.message);
@@ -87,10 +109,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (_exporting) return;
     setState(() => _exporting = true);
     try {
-      final vpsVer = ref.read(vpsSyncControllerProvider).lastSyncedVersion;
+      final syncVer = ref.read(cloudSyncControllerProvider).lastSyncedVersion;
       final res = await ref
           .read(dataExportServiceProvider)
-          .exportJsonToFile(vpsVersion: vpsVer);
+          .exportJsonToFile(vpsVersion: syncVer);
       if (mounted) {
         _showToast('已导出 JSON 备份（${res.recordCount} 条）· ${res.filePath}');
       }
@@ -138,7 +160,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final palette = context.reelPalette;
     final appearance = ref.watch(appearanceControllerProvider);
     final controller = ref.read(appearanceControllerProvider.notifier);
-    final syncState = ref.watch(vpsSyncControllerProvider);
+    final syncState = ref.watch(cloudSyncControllerProvider);
     final sources =
         ref.watch(videoSourcesStreamProvider).value ?? const <VideoSource>[];
     final isWide = MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
@@ -158,7 +180,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       controller,
       previewEmblem,
     );
-    final vpsAndExportCard = _buildVpsAndExportCard(palette, syncState);
+    final cloudSyncCard = _buildCloudSyncAndExportCard(palette, syncState);
     final sourcesCard = _buildSourcesCard(palette, sources);
 
     return SafeArea(
@@ -202,7 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(width: 8),
               ReelIndexBox(
-                text: 'VPS v.${syncState.lastSyncedVersion}',
+                text: 'SYNC v.${syncState.lastSyncedVersion}',
                 accent: syncState.isConfigured,
               ),
             ],
@@ -220,7 +242,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     children: <Widget>[
                       appearanceCard,
                       const SizedBox(height: 14),
-                      vpsAndExportCard,
+                      cloudSyncCard,
                     ],
                   ),
                 ),
@@ -241,7 +263,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 14),
             emblemsCard,
             const SizedBox(height: 14),
-            vpsAndExportCard,
+            cloudSyncCard,
             const SizedBox(height: 14),
             sourcesCard,
           ],
@@ -377,7 +399,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // 实时片名预览条（对齐 prototype.html lines 2674-2680）
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
@@ -525,30 +546,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildVpsAndExportCard(
+  Widget _buildCloudSyncAndExportCard(
     ReelPalette palette,
-    VpsSyncState syncState,
+    CloudSyncState syncState,
   ) {
-    final endpointDisplay = syncState.endpoint.trim().isEmpty
-        ? '未配置（点击右上角设置个人 VPS）'
-        : syncState.endpoint;
+    final codeDisplay = syncState.syncCode.trim().isEmpty
+        ? '开启后自动生成高强度随机密钥'
+        : (_revealSyncCode ? syncState.syncCode : syncState.maskedSyncCode);
 
     return _SettingsBlock(
-      key: const Key('settings-vps-card'),
-      title: 'VPS PRIVATE SYNC · 私有云同步与导出',
+      key: const Key('settings-cloud-sync-card'),
+      title: 'CLOUD SYNC · 零知识加密云同步 (R2)',
       trailing: GestureDetector(
-        key: const Key('settings-vps-config-btn'),
+        key: const Key('settings-cloud-config-btn'),
         onTap: () async {
-          final saved = await VpsConfigDialog.show(context);
+          final saved = await CloudSyncDialog.show(context);
           if (saved == true && mounted) {
-            _showToast('VPS 与元数据接口配置已保存');
+            _showToast('放映密钥与云同步端点已保存');
           }
         },
         child: Text(
-          '配置 ✎',
+          '更换密钥 / 配置 ✎',
           style: TextStyle(
             fontFamily: 'monospace',
-            fontSize: 10.5,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
             color: palette.accent,
           ),
@@ -557,8 +578,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          // 一键开启放映密钥云同步
+          _SwitchTile(
+            key: const Key('settings-cloud-enable-toggle'),
+            title: '开启放映密钥加密同步',
+            subtitle: '免登录 · AES-256-GCM 本地加密后同步至 Cloudflare R2',
+            value: syncState.enabled,
+            onChanged: _toggleCloudSync,
+          ),
+          const SizedBox(height: 10),
+
+          // 放映密钥与 SHA-256 目录前缀展示
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             decoration: BoxDecoration(
               color: palette.surfaceAlt,
               border: Border.all(color: palette.line),
@@ -566,20 +598,60 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  'VPS ENDPOINT',
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 9,
-                    color: palette.textMuted,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Text(
+                      'SYNC CODE · 放映密钥',
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 9,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                    if (syncState.syncCode.isNotEmpty)
+                      Row(
+                        children: <Widget>[
+                          GestureDetector(
+                            key: const Key('settings-reveal-code-btn'),
+                            onTap: () => setState(
+                              () => _revealSyncCode = !_revealSyncCode,
+                            ),
+                            child: Text(
+                              _revealSyncCode ? '隐藏' : '明文',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 9.5,
+                                color: palette.bronze,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          GestureDetector(
+                            key: const Key('settings-copy-code-btn'),
+                            onTap: () => _copySyncCode(syncState.syncCode),
+                            child: Text(
+                              '复制',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: palette.accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
-                  endpointDisplay,
+                  codeDisplay,
+                  key: const Key('settings-sync-code-display'),
                   style: TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 11,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
                 ),
@@ -597,31 +669,87 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
                 Text(
-                  'X-ReelLog-Token',
+                  'USER HASH (SHA-256 前32位)',
                   style: TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 10.5,
+                    fontSize: 9.5,
                     color: palette.textMuted,
                   ),
                 ),
                 Text(
-                  syncState.maskedToken,
+                  syncState.shortUserHash,
+                  key: const Key('settings-user-hash-display'),
                   style: TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 10.5,
-                    color: palette.text,
+                    fontSize: 10,
+                    color: palette.bronze,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 10),
+
+          // 时间戳笔记截图同步策略（仅 Wi-Fi / 始终 / 关闭）
+          Text(
+            'SNAPSHOT SYNC · 同步时间戳截图（1080px WebP q75 加密按需下载）',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 9,
+              color: palette.bronze,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: SnapshotSyncPolicy.values.map((policy) {
+              final active = syncState.snapshotPolicy == policy;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: policy == SnapshotSyncPolicy.off ? 0 : 6,
+                  ),
+                  child: GestureDetector(
+                    key: Key('snapshot-policy-${policy.storageValue}'),
+                    onTap: () => ref
+                        .read(cloudSyncControllerProvider.notifier)
+                        .setSnapshotPolicy(policy),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: active ? palette.accent : palette.bg,
+                        border: Border.all(
+                          color: active ? palette.accent : palette.borderStrong,
+                        ),
+                      ),
+                      child: Text(
+                        policy.label,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 10,
+                          fontWeight:
+                              active ? FontWeight.w700 : FontWeight.w500,
+                          color: active
+                              ? const Color(0xFFEAE5DA)
+                              : palette.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(growable: false),
+          ),
+
           if (syncState.pendingChanges > 0 ||
+              syncState.pendingSnapshots > 0 ||
               syncState.lastError != null) ...<Widget>[
-            const SizedBox(height: 7),
+            const SizedBox(height: 8),
             Text(
               syncState.lastError != null
                   ? '最近同步提示：${syncState.lastError}'
-                  : '待推送离线队列：${syncState.pendingChanges} 项（联网自动补传）',
+                  : '待推送文本 ${syncState.pendingChanges} 项 · 截图异步队列 ${syncState.pendingSnapshots} 张',
               style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 10,
@@ -631,14 +759,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
           const SizedBox(height: 10),
           GestureDetector(
-            key: const Key('settings-vps-sync-btn'),
+            key: const Key('settings-cloud-sync-btn'),
             onTap: syncState.isSyncing ? null : _triggerSync,
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 10),
               color: palette.accent,
               alignment: Alignment.center,
               child: Text(
-                syncState.isSyncing ? '⟳ 同步中...' : '校验并同步 VPS',
+                syncState.isSyncing ? '⟳ 加密同步中...' : '校验并加密同步',
                 style: const TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 11,
@@ -756,9 +884,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               final pingText = pingMs == null
                   ? '待测速'
                   : (reachable == false ? '超时 ${pingMs}ms' : '${pingMs}ms');
-              final pingColor = (pingMs != null && pingMs < 60 && reachable != false)
-                  ? palette.bronze
-                  : palette.accent;
+              final pingColor =
+                  (pingMs != null && pingMs < 60 && reachable != false)
+                      ? palette.bronze
+                      : palette.accent;
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 7),
@@ -825,7 +954,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 .setEnabled(src.sourceId, !src.enabled);
                             unawaited(
                               ref
-                                  .read(vpsSyncControllerProvider.notifier)
+                                  .read(cloudSyncControllerProvider.notifier)
                                   .markDirtyAndSilentPush(
                                     'source_toggle_${src.sourceId}',
                                   ),
@@ -1007,6 +1136,7 @@ class _Swatch extends StatelessWidget {
 
 class _SwitchTile extends StatelessWidget {
   const _SwitchTile({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.value,

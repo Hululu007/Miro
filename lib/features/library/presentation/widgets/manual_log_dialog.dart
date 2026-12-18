@@ -204,7 +204,7 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
 
     unawaited(
       ref
-          .read(vpsSyncControllerProvider.notifier)
+          .read(cloudSyncControllerProvider.notifier)
           .markDirtyAndSilentPush('manual_log_$sessionId'),
     );
 
@@ -510,7 +510,7 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
                         color: palette.accent,
                         alignment: Alignment.center,
                         child: Text(
-                          _submitting ? '写入中…' : '写入日志并同步 VPS',
+                          _submitting ? '写入中…' : '写入日志并加密同步',
                           style: const TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 11,

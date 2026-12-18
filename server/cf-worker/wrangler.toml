@@ -1,0 +1,8 @@
+name = "reellog-sync-worker"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[r2_buckets]]
+binding = "REEL_BUCKET"
+bucket_name = "reellog-sync"
+preview_bucket_name = "reellog-sync-preview"

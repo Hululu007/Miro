@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -86,6 +87,144 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
       ..selection = TextSelection.collapsed(offset: next.length);
   }
 
+  Future<void> _openSnapshotPreview(TimestampNote note) async {
+    final palette = context.reelPalette;
+    final ts = DurationFormatter.formatHms(note.mediaTimestampSec);
+    final future = ref
+        .read(cloudSyncControllerProvider.notifier)
+        .fetchNoteSnapshotOnDemand(note);
+
+    await showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xD607090A),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        child: Container(
+          key: const Key('note-snapshot-preview-dialog'),
+          constraints: const BoxConstraints(maxWidth: 420),
+          decoration: BoxDecoration(
+            color: palette.surface,
+            border: Border.all(color: palette.borderStrong, width: 2),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: palette.accent,
+                offset: const Offset(5, 5),
+                blurRadius: 0,
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Text(
+                    'STILL FRAME · [$ts]',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: palette.accent,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(ctx).pop(),
+                    child: Text(
+                      '✕',
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 14,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              FutureBuilder<File?>(
+                future: future,
+                builder: (context, snap) {
+                  if (snap.connectionState == ConnectionState.waiting) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Column(
+                        children: <Widget>[
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: palette.accent,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            '正在从 R2 按需下载并本地 AES-256-GCM 解密截帧…',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10,
+                              color: palette.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  final file = snap.data;
+                  if (snap.hasError || file == null || !file.existsSync()) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: Text(
+                        snap.hasError
+                            ? '截帧拉取或解密失败：${snap.error}'
+                            : '未找到本地或云端加密截帧文件',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                    );
+                  }
+                  return Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: palette.borderStrong),
+                      color: const Color(0xFF0A0D0E),
+                    ),
+                    child: Image.file(
+                      file,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          '已解密缓存至本地：${file.path}',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            color: palette.bronze,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+              Text(
+                note.noteText,
+                style: TextStyle(fontSize: 12, color: palette.text),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _submit(MediaReviewContext? ctx) async {
     if (_saving || _selectedMediaId.isEmpty) return;
     setState(() => _saving = true);
@@ -111,7 +250,7 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
     );
     unawaited(
       ref
-          .read(vpsSyncControllerProvider.notifier)
+          .read(cloudSyncControllerProvider.notifier)
           .markDirtyAndSilentPush('review_upsert_$reviewId'),
     );
     if (mounted) {
@@ -126,7 +265,7 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
     await ref.read(reviewDaoProvider).softDelete(existing.reviewId);
     unawaited(
       ref
-          .read(vpsSyncControllerProvider.notifier)
+          .read(cloudSyncControllerProvider.notifier)
           .markDirtyAndSilentPush('review_delete_${existing.reviewId}'),
     );
     if (mounted) {
@@ -457,6 +596,9 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
                           final ts = DurationFormatter.formatHms(
                             note.mediaTimestampSec,
                           );
+                          final hasShot = ref
+                              .read(cloudSyncControllerProvider.notifier)
+                              .noteHasAvailableSnapshot(note);
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 6),
                             child: GestureDetector(
@@ -500,6 +642,35 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
                                         ),
                                       ),
                                     ),
+                                    if (hasShot) ...<Widget>[
+                                      const SizedBox(width: 6),
+                                      GestureDetector(
+                                        key: Key(
+                                          'ticket-view-snapshot-${note.noteId}',
+                                        ),
+                                        onTap: () => _openSnapshotPreview(note),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 5,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            border: Border.all(
+                                              color: palette.accent,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '截帧',
+                                            style: TextStyle(
+                                              fontFamily: 'monospace',
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w700,
+                                              color: palette.accent,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                     const SizedBox(width: 6),
                                     Text(
                                       '+ 引用',

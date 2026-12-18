@@ -55,6 +55,14 @@ jobs:
           pip install -r server/requirements.txt
           PYTHONPATH=server python3 -c "import test_sync_server; test_sync_server.test_vps_sync_protocol_end_to_end(); print('VPS server tests passed')"
 
+      - name: Setup Node.js & verify Cloudflare Worker + R2 sync endpoints
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Cloudflare Worker automated tests
+        run: node --test server/cf-worker/worker.test.mjs
+
   build-android:
     name: Build Android Release APK
     needs: verify

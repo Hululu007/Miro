@@ -19,6 +19,7 @@ import '../../../data/db/app_database.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/db_enums.dart';
 import '../../../data/db/models/media_meta.dart';
+import '../../sync/providers/sync_providers.dart';
 import '../engine/reel_media_engine.dart';
 import '../engine/sleep_guard_storage.dart';
 import '../engine/watch_timer_engine.dart';
@@ -338,7 +339,7 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
       }
     });
 
-    // 若已挂载真实视频流，尝试截取本地画面（仅存本地，不同步至 VPS）
+    // 若已挂载真实视频流，截取画面并落盘，随后由独立异步队列压缩为 WebP (1080px/q75) 加密上传至 R2
     String? snapshotPath;
     final rawShot = await _engine.takeScreenshot();
     if (rawShot != null && rawShot.isNotEmpty) {
@@ -355,9 +356,10 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
     );
     if (noteText == null || !mounted) return;
 
+    final noteId = const Uuid().v4();
     await ref.read(noteDaoProvider).addNote(
       TimestampNotesCompanion.insert(
-        noteId: const Uuid().v4(),
+        noteId: noteId,
         mediaId: widget.mediaItem.id,
         episodeNum: Value(widget.mediaItem.currentEpisode),
         mediaTimestampSec: frozenPositionSec,
@@ -366,6 +368,16 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
         createdAt: DateTime.now().toUtc(),
       ),
     );
+    final syncController = ref.read(cloudSyncControllerProvider.notifier);
+    unawaited(syncController.markDirtyAndSilentPush('note_$noteId'));
+    if (snapshotPath != null) {
+      unawaited(
+        syncController.enqueueSnapshotUpload(
+          noteId: noteId,
+          localPath: snapshotPath,
+        ),
+      );
+    }
     _showBanner(
       '已封存快门笔记 · 时间戳 ${DurationFormatter.formatHms(frozenPositionSec)}',
     );

@@ -72,7 +72,7 @@ class ReelPlaybackLauncher {
     if (result != null) {
       unawaited(
         ref
-            .read(vpsSyncControllerProvider.notifier)
+            .read(cloudSyncControllerProvider.notifier)
             .markDirtyAndSilentPush('player_archive_${item.id}'),
       );
     }

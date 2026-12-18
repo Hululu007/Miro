@@ -41,7 +41,7 @@ class _ReelShellState extends ConsumerState<ReelShell>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkPendingSleepGuard();
       unawaited(
-        ref.read(vpsSyncControllerProvider.notifier).checkOnLaunchOrResume(),
+        ref.read(cloudSyncControllerProvider.notifier).checkOnLaunchOrResume(),
       );
     });
   }
@@ -57,11 +57,11 @@ class _ReelShellState extends ConsumerState<ReelShell>
     if (state == AppLifecycleState.resumed) {
       _checkPendingSleepGuard();
       unawaited(
-        ref.read(vpsSyncControllerProvider.notifier).checkOnLaunchOrResume(),
+        ref.read(cloudSyncControllerProvider.notifier).checkOnLaunchOrResume(),
       );
     } else if (state == AppLifecycleState.paused) {
       unawaited(
-        ref.read(vpsSyncControllerProvider.notifier).syncOnBackground(),
+        ref.read(cloudSyncControllerProvider.notifier).syncOnBackground(),
       );
     }
   }

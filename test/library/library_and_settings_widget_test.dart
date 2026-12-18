@@ -13,10 +13,14 @@ import 'package:reellog/data/db/app_database.dart';
 import 'package:reellog/data/db/db_provider.dart';
 import 'package:reellog/data/db/seed/demo_seed_service.dart';
 import 'package:reellog/features/settings/services/data_export_service.dart';
+import 'package:reellog/features/sync/models/cloud_sync_config.dart';
 import 'package:reellog/features/sync/providers/sync_providers.dart';
+import 'package:reellog/features/sync/services/sync_crypto_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _WidgetTestHttpAdapter implements HttpClientAdapter {
+  int workerVersion = 1;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -44,24 +48,20 @@ class _WidgetTestHttpAdapter implements HttpClientAdapter {
         },
       );
     }
-    if (options.path.endsWith('/api/sync/version')) {
+    if (RegExp(r'^/api/sync/[a-f0-9]{32}/version$').hasMatch(options.uri.path)) {
       return ResponseBody.fromString(
-        jsonEncode(<String, Object?>{'version': 4}),
+        jsonEncode(<String, Object?>{'version': workerVersion}),
         200,
         headers: const <String, List<String>>{
           Headers.contentTypeHeader: <String>['application/json'],
         },
       );
     }
-    if (options.path.endsWith('/api/sync/pull')) {
+    if (RegExp(r'^/api/sync/[a-f0-9]{32}/pull$').hasMatch(options.uri.path)) {
       return ResponseBody.fromString(
         jsonEncode(<String, Object?>{
-          'version': 4,
-          'media_items': const <Object>[],
-          'watch_sessions': const <Object>[],
-          'reviews': const <Object>[],
-          'timestamp_notes': const <Object>[],
-          'video_sources': const <Object>[],
+          'version': workerVersion,
+          'deltas': const <Object>[],
         }),
         200,
         headers: const <String, List<String>>{
@@ -69,11 +69,12 @@ class _WidgetTestHttpAdapter implements HttpClientAdapter {
         },
       );
     }
-    if (options.path.endsWith('/api/sync/push')) {
+    if (RegExp(r'^/api/sync/[a-f0-9]{32}/push$').hasMatch(options.uri.path)) {
+      workerVersion += 1;
       return ResponseBody.fromString(
         jsonEncode(<String, Object?>{
-          'version': 5,
-          'applied': <String, int>{'media_items': 6},
+          'version': workerVersion,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
         }),
         200,
         headers: const <String, List<String>>{
@@ -133,6 +134,9 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           appDatabaseProvider.overrideWithValue(db),
           reellogDioProvider.overrideWithValue(dio),
+          syncCryptoServiceProvider.overrideWithValue(
+            SyncCryptoService(pbkdf2Iterations: 500),
+          ),
           dataExportServiceProvider.overrideWithValue(
             DataExportService(
               db: db,
@@ -181,10 +185,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     final sessionsAfter = await db.sessionDao.getInRange();
-    expect(sessionsAfter.any((s) => s.isManual && s.wallDurationSec == 1800), isTrue);
+    expect(
+      sessionsAfter.any((s) => s.isManual && s.wallDurationSec == 1800),
+      isTrue,
+    );
 
     // Trigger online Bangumi search & import candidate
-    await tester.enterText(find.byKey(const Key('library-search-input')), '星际牛仔');
+    await tester.enterText(
+      find.byKey(const Key('library-search-input')),
+      '星际牛仔',
+    );
     await tester.pump();
     await tester.tap(find.byKey(const Key('library-online-search-btn')));
     await tester.pump();
@@ -204,7 +214,7 @@ void main() {
     await unmountAndFlushDriftTimers(tester);
   });
 
-  testWidgets('iPad Settings configures VPS sync, exports JSON/CSV, and runs source speed test', (
+  testWidgets('iPad Settings enables Sync Code, sets snapshot policy, syncs encrypted R2, exports JSON/CSV, and pings sources', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1024, 768);
@@ -220,6 +230,9 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           appDatabaseProvider.overrideWithValue(db),
           reellogDioProvider.overrideWithValue(dio),
+          syncCryptoServiceProvider.overrideWithValue(
+            SyncCryptoService(pbkdf2Iterations: 500),
+          ),
           dataExportServiceProvider.overrideWithValue(
             DataExportService(
               db: db,
@@ -239,36 +252,61 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text('暗房设置'), findsOneWidget);
-    expect(find.byKey(const Key('settings-vps-card')), findsOneWidget);
+    expect(find.byKey(const Key('settings-cloud-sync-card')), findsOneWidget);
     expect(find.byKey(const Key('settings-sources-card')), findsOneWidget);
 
-    // Configure VPS endpoint & token
-    await tester.ensureVisible(find.byKey(const Key('settings-vps-config-btn')));
-    await tester.tap(find.byKey(const Key('settings-vps-config-btn')));
+    // Toggle cloud sync ON -> auto-generates a Sync Code + 32-char SHA-256 user_hash
+    await tester.ensureVisible(
+      find.byKey(const Key('settings-cloud-enable-toggle')),
+    );
+    await tester.tap(find.byKey(const Key('settings-cloud-enable-toggle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final hashText = tester.widget<Text>(
+      find.byKey(const Key('settings-user-hash-display')),
+    );
+    expect(hashText.data, isNot('未派生'));
+
+    // Clear floating SnackBar from enabling sync so it doesn't overlap lower buttons
+    ScaffoldMessenger.of(
+      tester.element(find.byKey(const Key('settings-scroll-view'))),
+    ).clearSnackBars();
+    await tester.pump();
+
+    // Switch snapshot sync policy to "始终"
+    await tester.ensureVisible(
+      find.byKey(Key('snapshot-policy-${SnapshotSyncPolicy.always.storageValue}')),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.byKey(Key('snapshot-policy-${SnapshotSyncPolicy.always.storageValue}')),
+    );
+    await tester.pump();
+
+    // Trigger encrypted R2 sync -> version advances from 0 -> 2
+    await tester.ensureVisible(find.byKey(const Key('settings-cloud-sync-btn')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('settings-cloud-sync-btn')));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+    }
+    await tester.pump();
+
+    // Scroll back to top header to verify SYNC v.2 badge
+    await tester.drag(
+      find.byKey(const Key('settings-scroll-view')),
+      const Offset(0, 500),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
 
-    await tester.enterText(
-      find.byKey(const Key('vps-endpoint-input')),
-      'https://sync.reellog.test',
-    );
-    await tester.enterText(
-      find.byKey(const Key('vps-token-input')),
-      'secret-token-123',
-    );
-    await tester.tap(find.byKey(const Key('vps-config-save-btn')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('SYNC v.2'), findsOneWidget);
 
-    // Trigger VPS Sync -> version advances to v.5
-    await tester.ensureVisible(find.byKey(const Key('settings-vps-sync-btn')));
-    await tester.tap(find.byKey(const Key('settings-vps-sync-btn')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-
-    expect(find.text('VPS v.5'), findsOneWidget);
-
-    // Clear floating SnackBar from sync before tapping export buttons
+    // Clear floating SnackBar before tapping export buttons
     ScaffoldMessenger.of(
       tester.element(find.byKey(const Key('settings-scroll-view'))),
     ).clearSnackBars();
@@ -277,7 +315,7 @@ void main() {
     // Export JSON & CSV files
     await tester.drag(
       find.byKey(const Key('settings-scroll-view')),
-      const Offset(0, -320),
+      const Offset(0, -340),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
@@ -307,7 +345,9 @@ void main() {
     expect(exportedFiles.any((p) => p.endsWith('.csv')), isTrue);
 
     // Run one-click source speed test
-    await tester.ensureVisible(find.byKey(const Key('settings-ping-sources-btn')));
+    await tester.ensureVisible(
+      find.byKey(const Key('settings-ping-sources-btn')),
+    );
     await tester.pump();
     await tester.tap(find.byKey(const Key('settings-ping-sources-btn')));
     await tester.pump();

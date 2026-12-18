@@ -2,8 +2,8 @@
 
 > **最后更新**：2026-12-18  
 > **GitHub 仓库**：`satakeaya63-source/Miro`（Flutter 项目根目录即为仓库根目录）  
-> **当前总体进度**：✅ 阶段 1 完成 ｜ ✅ 阶段 2 完成 ｜ ✅ 阶段 3 完成 ｜ ✅ 阶段 4 完成 ｜ ✅ 阶段 5 完成（全路线交付完毕）  
-> **最新验证状态**：`flutter analyze` 0 问题；`flutter test` **41/41 全部通过**；VPS 服务端 `server/test_sync_server.py` 端到端测试通过
+> **当前总体进度**：✅ 阶段 1~5 全部完成 ｜ ✅ 多用户零知识加密云同步（Cloudflare Workers + R2）与截图 WebP 压缩按需同步升级完成  
+> **最新验证状态**：`flutter analyze` 0 问题；`flutter test` **42/42 全部通过**；Cloudflare Worker `worker.test.mjs` **3/3 通过**；FastAPI 服务端测试通过
 
 ---
 
@@ -152,15 +152,18 @@
   * `lib/features/settings/presentation/settings_screen.dart`（移除旧占位页）— iPad 双列 / 手机单列布局：外观与日夜三色系、10 枚片名徽标实时预览图鉴、VPS 私有云同步状态与一键校验同步、本地 JSON 完整备份与 UTF-8 BOM CSV 场次日志一键导出、开源影视源增删改查/启停切换与一键全源测速
   * `lib/features/settings/presentation/widgets/vps_config_dialog.dart`、`source_editor_dialog.dart` — VPS Endpoint / `X-ReelLog-Token` / TMDB Key / Bangumi Token 配置弹窗与多类型影视源编辑器
   * `lib/features/settings/services/data_export_service.dart` — 全表 JSON 备份与 UTF-8 BOM CSV 导出服务（自动剔除本地截图绝对路径）
-* **个人 VPS 极简同步服务端 + 客户端增量同步队列**
-  * `server/app.py`、`requirements.txt`、`Dockerfile`、`docker-compose.yml`、`nginx.conf.example`、`README.md`、`test_sync_server.py` — 基于 FastAPI + SQLite 实现 `X-ReelLog-Token` 鉴权、`/health`、`/api/sync/version`、`/api/sync/pull?since_version=N`、`/api/sync/push`（`watch_sessions` 严格 `INSERT OR IGNORE`，其余表按 `updated_at` 较新者覆盖，`snapshot_path` 永不同步）
-  * `lib/features/sync/models/vps_sync_config.dart`、`services/sync_queue_storage.dart`、`services/vps_sync_service.dart`、`providers/sync_providers.dart` — 客户端冷启动/切回前台极速校验、退出播放页/保存影评/手动补录/切后台（`AppLifecycleState.paused`）静默推送，断网时持久入队并在联网后自动补传
+* **零知识加密云同步（Cloudflare Workers + R2 无账号放映密钥模式）与剧照截图压缩按需同步**
+  * **新增依赖**：`cryptography`、`flutter_image_compress`、`connectivity_plus`
+  * **Cloudflare Workers + R2 服务端（`server/cf-worker/`）**：`wrangler.toml`（绑定 `REEL_BUCKET`）、`src/index.js`、`package.json`、`README.md`、`worker.test.mjs` — 实现 `GET /api/sync/:user_hash/version`、`GET /api/sync/:user_hash/pull?since=N`、`POST /api/sync/:user_hash/push`、`PUT/GET /api/sync/:user_hash/media/:note_id`（单文件硬限制 ≤ 500 KB 防滥用）。
+  * **零知识端到端加密（`lib/features/sync/services/sync_crypto_service.dart`）**：自动生成高强度随机放映密钥（如 `REEL-XXXX-XXXX-XXXX-XXXX`）并支持自定义长密码；明文密钥永不离开本地，本地计算 `SHA-256` 前 32 位作为云端 `user_hash`，并通过 `PBKDF2-HMAC-SHA256` 派生 `AES-256-GCM` 密钥；增量文本包经 `JSON -> Gzip -> AES-256-GCM` 加密上传，截图经 `WebP -> AES-256-GCM` 加密为 `.enc` 上传。
+  * **时间戳截图压缩与流量控制（`lib/features/sync/services/snapshot_sync_service.dart`）**：截图限制最大边长 `1080px`、转 **WebP (`quality: 75`)**，走独立异步上传队列并受设置页「同步时间戳截图（仅 Wi-Fi / 始终 / 关闭）」三态策略控制；其他设备仅在点开对应影评/快门笔记点击 `[截帧]` 时才从 R2 按需下载并本地解密缓存（`TicketComposerDialog` 已接入预览弹窗）。
+  * **客户端状态与合并策略（`cloud_sync_config.dart`、`cloud_sync_service.dart`、`sync_providers.dart`、`cloud_sync_dialog.dart`）**：冷启动/回前台校验、退出播放/保存影评/手动补录/切后台静默同步；新设备输入同一放映密钥即可解密合并全部记录，严格保持 `watch_sessions` 按 `session_id` 只追加去重（`INSERT OR IGNORE`），其余表按 `updated_at` 较新者覆盖。
 * **GitHub Actions 自动验证与双端打包**
-  * `.github/workflows/build.yml` — 自动执行 `flutter analyze`、`flutter test` 与 VPS 服务端端到端测试；推送至 `main` 或打 `v*` 标签自动构建 Android Release APK（通用包 + arm64-v8a）与 iPad / iOS 无签名 `.ipa`（适用于 AltStore / SideStore / TrollStore 自签安装），打 `v*` 标签自动发布 GitHub Release
+  * `.github/workflows/build.yml` — 自动执行 `flutter analyze`、`flutter test`、Cloudflare Worker `node --test` 与服务端测试；推送至 `main` 或打 `v*` 标签自动构建 Android Release APK（通用包 + arm64-v8a）与 iPad / iOS 无签名 `.ipa`，打 `v*` 标签自动发布 GitHub Release
 
 ---
 
-### ✅ 自动化测试覆盖（Flutter 41/41 + VPS 服务端 E2E 全部通过）
+### ✅ 自动化测试覆盖（Flutter 42/42 + CF Worker 3/3 + FastAPI E2E 全部通过）
 * `test/theme/reel_palette_test.dart`（7 项）：6 套 `prototype.html` 色板校验、`lerp`、5×4 滤镜矩阵、10 枚徽标 SVG、`AppearanceController` 持久化
 * `test/db/app_database_test.dart`（9 项）：5 张表 CRUD、`watch_sessions` `INSERT OR IGNORE` 防覆盖、`upsertIfNewer` 时间戳冲突解决、`StatsDao` 全部 9 类聚合查询
 * `test/widget_test.dart`（2 项）：手机 `390×844` 底栏 + 胶卷箭头切换 + 设置页切日间钴蓝；iPad `1024×768` 左侧导轨 + 胶卷横向拖拽
@@ -169,22 +172,25 @@
 * `test/stats/stats_dashboard_test.dart`（4 项）：`StatsLayoutController` 隐藏/拖拽排序持久化、30 枚徽章目录与实时 DB 解锁评估（含 03:33 隐藏成就）、手机端统计看板切换维度/徽章详情/隐藏揭晓/板块管理、iPad 横屏双列看板
 * `test/reviews/reviews_ticket_test.dart`（2 项）：骨白/墨黑实体票根渲染与切换、印制票根自动带入观影汇总与一键引用快门笔记、软删除归档、iPad 横屏双列票根册
 * `test/library/metadata_and_sources_test.dart`（6 项）：Bangumi + TMDB 并发元数据检索与分类归一化、本地高时长猜你喜欢回退、TVBox JSON API 与 Kazumi HTML XPath 规则解析、WebDAV `207 Multi-Status` XML 解析与鉴权、`StreamUrlSniffer` 直链嗅探与广告过滤、`SourceAggregatorService` 一键全源测速与优先级自动排序
-* `test/sync/vps_sync_and_export_test.dart`（2 项）：VPS 断网入队与恢复自动增量拉取/推送（校验 `X-ReelLog-Token`、验证 `snapshot_path` 不上传）、本地全量 JSON 备份与 UTF-8 BOM CSV 场次导出落盘校验
-* `test/library/library_and_settings_widget_test.dart`（2 项）：手机端影库（内嵌工具条、追更日历、分区筛选、猜你喜欢、2:3 网格、场记板手动补录落库、Bangumi 在线检索与一键入库）；iPad 横屏设置页（VPS 配置与同步递增至 `v.5`、JSON/CSV 文件导出、一键全源测速）
-* `server/test_sync_server.py`（1 项全链路 HTTP + SQLite E2E）：`401` 鉴权拦截、初始版本号校验、5 表推送、重复 `watch_sessions` 严格忽略、旧时间戳 `media_items` 不覆盖、新时间戳增量拉取校验
+* `test/sync/cloud_sync_and_snapshot_test.dart`（3 项）：放映密钥生成与 `SHA-256` 32 位哈希、`AES-256-GCM + Gzip` 密文加解密与错码鉴权失败拦截、双端零知识加密同步（验证云端不出现明文片名与密钥）、仅 Wi-Fi 截图流量策略拦截与切换 Wi-Fi 后 1080px WebP 压缩加密上传、设备 B 按需从 R2 下载并解密缓存截图、本地 JSON/CSV 导出校验
+* `test/library/library_and_settings_widget_test.dart`（2 项）：手机端影库全链路（工具条、追更日历、分区、猜你喜欢、2:3 网格、手动补录、Bangumi 在线检索入库）；iPad 横屏设置页（一键开启放映密钥并自动派生 `user_hash`、切换截图同步策略、触发加密同步递增至 `SYNC v.2`、JSON/CSV 导出与一键全源测速）
+* `server/cf-worker/worker.test.mjs`（3 项）：健康检查与 `user_hash` 格式校验、`version`/`push`/`pull?since=N` 增量密文流转、加密媒体 `PUT`/`GET` 与 500 KB 超限 `413` 拦截
 
 ---
 
 ## 四、部署与日常使用速查
 
-1. **启动个人 VPS 同步服务**：
+1. **一键部署 Cloudflare Workers + R2 零知识云同步**：
    ```bash
-   cd server
-   export REELLOG_API_TOKEN="替换为你的个人随机密钥"
-   docker compose up -d --build
+   cd server/cf-worker
+   npm install
+   npx wrangler login
+   npx wrangler r2 bucket create reellog-sync
+   npx wrangler deploy
    ```
-   配合 `server/nginx.conf.example` 反代 HTTPS 后，在 App「暗房设置 → VPS 私有云同步 → 配置」中填入 Endpoint 与 Token 即可自动双端增量同步。
+   部署后在 App「暗房设置 → CLOUD SYNC → 更换密钥 / 配置」填入 Worker URL，开启云同步即可自动生成放映密钥；在新设备输入同一密钥即可解密恢复全部观影档案与按需查看加密剧照截帧。
 2. **自动构建安装包**：
    * 推送至 `main` 后，可在 GitHub Actions `ReelLog CI & Release Build` 下载 `reellog-android-apk` 与 `reellog-ipad-ipa` 构建产物；
    * 推送版本标签（如 `git tag v1.0.0 && git push origin v1.0.0`）将自动创建 GitHub Release 并附带 APK 与 IPA。
+
 

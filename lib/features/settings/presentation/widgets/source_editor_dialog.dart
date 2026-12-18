@@ -106,7 +106,7 @@ class _SourceEditorDialogState extends ConsumerState<SourceEditorDialog> {
     );
     unawaited(
       ref
-          .read(vpsSyncControllerProvider.notifier)
+          .read(cloudSyncControllerProvider.notifier)
           .markDirtyAndSilentPush('source_upsert_$id'),
     );
     if (mounted) Navigator.of(context).pop(true);

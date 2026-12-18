@@ -51,6 +51,9 @@ dependencies:
   xpath_selector_html_parser: ^3.0.1
   xml: ^7.0.1
   flutter_inappwebview: ^6.1.5
+  cryptography: ^2.9.0
+  flutter_image_compress: ^2.5.1
+  connectivity_plus: ^7.3.2
 
 dev_dependencies:
   flutter_test:

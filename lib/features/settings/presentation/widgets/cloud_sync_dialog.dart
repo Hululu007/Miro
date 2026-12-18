@@ -1,56 +1,90 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/reel_palette.dart';
 import '../../../../core/widgets/reel_star.dart';
+import '../../../sync/models/cloud_sync_config.dart';
 import '../../../sync/providers/sync_providers.dart';
+import '../../../sync/services/sync_crypto_service.dart';
 
-/// 个人 VPS 同步地址、X-ReelLog-Token 与 TMDB/Bangumi 元数据密钥配置弹窗
-class VpsConfigDialog extends ConsumerStatefulWidget {
-  const VpsConfigDialog({super.key});
+/// 放映密钥（Sync Code）、Cloudflare Workers 地址与 TMDB/Bangumi 元数据接口配置弹窗
+class CloudSyncDialog extends ConsumerStatefulWidget {
+  const CloudSyncDialog({super.key});
 
   static Future<bool?> show(BuildContext context) {
     return showDialog<bool>(
       context: context,
       barrierColor: const Color(0xD607090A),
-      builder: (_) => const VpsConfigDialog(),
+      builder: (_) => const CloudSyncDialog(),
     );
   }
 
   @override
-  ConsumerState<VpsConfigDialog> createState() => _VpsConfigDialogState();
+  ConsumerState<CloudSyncDialog> createState() => _CloudSyncDialogState();
 }
 
-class _VpsConfigDialogState extends ConsumerState<VpsConfigDialog> {
+class _CloudSyncDialogState extends ConsumerState<CloudSyncDialog> {
+  late final TextEditingController _syncCodeCtrl;
   late final TextEditingController _endpointCtrl;
-  late final TextEditingController _tokenCtrl;
   late final TextEditingController _tmdbCtrl;
   late final TextEditingController _bgmCtrl;
+  bool _obscureCode = false;
+  String? _errorText;
 
   @override
   void initState() {
     super.initState();
-    final current = ref.read(vpsSyncControllerProvider);
-    _endpointCtrl = TextEditingController(text: current.endpoint);
-    _tokenCtrl = TextEditingController(text: current.token);
+    final current = ref.read(cloudSyncControllerProvider);
+    _syncCodeCtrl = TextEditingController(
+      text: current.syncCode.isNotEmpty
+          ? current.syncCode
+          : SyncCryptoService.generateSyncCode(),
+    );
+    _endpointCtrl = TextEditingController(
+      text: current.workerEndpoint.isNotEmpty
+          ? current.workerEndpoint
+          : CloudSyncState.defaultWorkerEndpoint,
+    );
     _tmdbCtrl = TextEditingController(text: current.tmdbApiKey);
     _bgmCtrl = TextEditingController(text: current.bangumiToken);
   }
 
   @override
   void dispose() {
+    _syncCodeCtrl.dispose();
     _endpointCtrl.dispose();
-    _tokenCtrl.dispose();
     _tmdbCtrl.dispose();
     _bgmCtrl.dispose();
     super.dispose();
   }
 
+  void _generateFreshCode() {
+    setState(() {
+      _syncCodeCtrl.text = SyncCryptoService.generateSyncCode();
+      _errorText = null;
+    });
+  }
+
+  Future<void> _copyCode() async {
+    final code = _syncCodeCtrl.text.trim();
+    if (code.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!mounted) return;
+    setState(() => _errorText = null);
+  }
+
   Future<void> _save() async {
-    final notifier = ref.read(vpsSyncControllerProvider.notifier);
-    await notifier.saveVpsCredentials(
-      endpoint: _endpointCtrl.text,
-      token: _tokenCtrl.text,
+    final code = _syncCodeCtrl.text.trim();
+    if (code.length < 6) {
+      setState(() => _errorText = '放映密钥至少需要 6 位字符（建议使用自动生成密钥或长密码）');
+      return;
+    }
+    final notifier = ref.read(cloudSyncControllerProvider.notifier);
+    await notifier.configureCloudSync(
+      syncCode: code,
+      workerEndpoint: _endpointCtrl.text.trim(),
+      enableNow: true,
     );
     await notifier.saveMetadataKeys(
       tmdbApiKey: _tmdbCtrl.text,
@@ -68,9 +102,9 @@ class _VpsConfigDialogState extends ConsumerState<VpsConfigDialog> {
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 410),
+        constraints: const BoxConstraints(maxWidth: 420),
         child: Container(
-          key: const Key('vps-config-dialog'),
+          key: const Key('cloud-sync-dialog'),
           decoration: BoxDecoration(
             color: palette.surface,
             border: Border.all(color: palette.borderStrong, width: 2),
@@ -94,7 +128,7 @@ class _VpsConfigDialogState extends ConsumerState<VpsConfigDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'VPS 同步与元数据接口配置',
+                        '放映密钥与零知识云同步配置',
                         style: TextStyle(
                           fontFamily: 'serif',
                           fontSize: 15,
@@ -117,9 +151,104 @@ class _VpsConfigDialogState extends ConsumerState<VpsConfigDialog> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _fieldLabel('VPS ENDPOINT（个人服务器 HTTPS 地址）', palette),
+                _fieldLabel('SYNC CODE · 放映密钥（支持自动生成或自定义长密码）', palette),
                 TextField(
-                  key: const Key('vps-endpoint-input'),
+                  key: const Key('cloud-sync-code-input'),
+                  controller: _syncCodeCtrl,
+                  obscureText: _obscureCode,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: palette.text,
+                  ),
+                  decoration: _fieldDeco(
+                    palette,
+                    hint: '例如：REEL-8F9A-3C2B-7E1D',
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: <Widget>[
+                    GestureDetector(
+                      key: const Key('cloud-generate-code-btn'),
+                      onTap: _generateFreshCode,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: palette.accent),
+                        ),
+                        child: Text(
+                          '⟳ 随机生成新密钥',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: palette.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: _copyCode,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: palette.borderStrong),
+                        ),
+                        child: Text(
+                          '复制',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            color: palette.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: () => setState(() => _obscureCode = !_obscureCode),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: palette.line),
+                        ),
+                        child: Text(
+                          _obscureCode ? '明文' : '遮蔽',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '零知识保护：明文密钥永不上传，仅本地计算 SHA-256 前 32 位目录前缀并派生 AES-256-GCM 密钥，在新设备输入同一密钥即可解密合并全部档案。',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.45,
+                    color: palette.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _fieldLabel('CLOUDFLARE WORKER ENDPOINT（R2 同步端点）', palette),
+                TextField(
+                  key: const Key('cloud-worker-endpoint-input'),
                   controller: _endpointCtrl,
                   style: TextStyle(
                     fontFamily: 'monospace',
@@ -128,21 +257,8 @@ class _VpsConfigDialogState extends ConsumerState<VpsConfigDialog> {
                   ),
                   decoration: _fieldDeco(
                     palette,
-                    hint: 'https://sync.reellog.example.com',
+                    hint: CloudSyncState.defaultWorkerEndpoint,
                   ),
-                ),
-                const SizedBox(height: 10),
-                _fieldLabel('X-ReelLog-Token（免登录个人密钥）', palette),
-                TextField(
-                  key: const Key('vps-token-input'),
-                  controller: _tokenCtrl,
-                  obscureText: true,
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 11.5,
-                    color: palette.text,
-                  ),
-                  decoration: _fieldDeco(palette, hint: '输入与服务端一致的个人密钥'),
                 ),
                 const SizedBox(height: 14),
                 Container(height: 1, color: palette.line),
@@ -170,6 +286,17 @@ class _VpsConfigDialogState extends ConsumerState<VpsConfigDialog> {
                   ),
                   decoration: _fieldDeco(palette, hint: '留空也可检索 Bangumi 公开番剧'),
                 ),
+                if (_errorText != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    _errorText!,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 10.5,
+                      color: palette.accent,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Row(
                   children: <Widget>[
@@ -196,14 +323,14 @@ class _VpsConfigDialogState extends ConsumerState<VpsConfigDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: GestureDetector(
-                        key: const Key('vps-config-save-btn'),
+                        key: const Key('cloud-sync-save-btn'),
                         onTap: _save,
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           color: palette.accent,
                           alignment: Alignment.center,
                           child: const Text(
-                            '保存配置',
+                            '保存并启用',
                             style: TextStyle(
                               fontFamily: 'monospace',
                               fontSize: 11,

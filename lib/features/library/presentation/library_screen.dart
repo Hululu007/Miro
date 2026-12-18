@@ -110,7 +110,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         );
     unawaited(
       ref
-          .read(vpsSyncControllerProvider.notifier)
+          .read(cloudSyncControllerProvider.notifier)
           .markDirtyAndSilentPush('import_meta_${candidate.externalId}'),
     );
     if (mounted) {
@@ -329,7 +329,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           );
       unawaited(
         ref
-            .read(vpsSyncControllerProvider.notifier)
+            .read(cloudSyncControllerProvider.notifier)
             .markDirtyAndSilentPush('media_status_${item.id}'),
       );
       if (mounted) {
