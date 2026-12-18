@@ -10,9 +10,9 @@ import '../features/home/providers/home_providers.dart';
 import '../features/library/presentation/library_placeholder_screen.dart';
 import '../features/player/engine/sleep_guard_storage.dart';
 import '../features/player/presentation/sleep_guard_dialog.dart';
-import '../features/reviews/presentation/reviews_placeholder_screen.dart';
+import '../features/reviews/presentation/reviews_screen.dart';
 import '../features/settings/presentation/settings_placeholder_screen.dart';
-import '../features/stats/presentation/stats_placeholder_screen.dart';
+import '../features/stats/presentation/stats_screen.dart';
 
 /// 放映室 ReelLog 自适应主壳层
 ///
@@ -82,8 +82,8 @@ class _ReelShellState extends ConsumerState<ReelShell>
     final pages = const <Widget>[
       HomeScreen(),
       LibraryPlaceholderScreen(),
-      StatsPlaceholderScreen(),
-      ReviewsPlaceholderScreen(),
+      StatsScreen(),
+      ReviewsScreen(),
       SettingsPlaceholderScreen(),
     ];
 

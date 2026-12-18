@@ -2,8 +2,8 @@
 
 > **最后更新**：2026-12-18  
 > **GitHub 仓库**：`satakeaya63-source/Miro`（Flutter 项目根目录即为仓库根目录）  
-> **当前总体进度**：✅ 阶段 1 完成 ｜ ✅ 阶段 2 完成 ｜ ✅ 阶段 3 完成 ｜ ⏭️ 待进入 **阶段 4**  
-> **最新验证状态**：`flutter analyze` 0 问题；`flutter test` **25/25 全部通过**
+> **当前总体进度**：✅ 阶段 1 完成 ｜ ✅ 阶段 2 完成 ｜ ✅ 阶段 3 完成 ｜ ✅ 阶段 4 完成 ｜ ⏭️ 待进入 **阶段 5**  
+> **最新验证状态**：`flutter analyze` 0 问题；`flutter test` **31/31 全部通过**
 
 ---
 
@@ -31,6 +31,7 @@
 * **Drift 2.36 测试与代码生成**：
   * `dart run build_runner build` 可直接重新生成 7 个 `.g.dart` 文件（`--delete-conflicting-outputs` 参数已在新版移除）。
   * `flutter_test` 中监听了 Drift `Stream` 的组件测试，在测试结束卸载组件树后**必须调用 `await tester.pump(const Duration(milliseconds: 50))`**，否则 Drift `StreamQueryStore.markAsClosed` 产生的 `Duration.zero` 定时器会导致 `!timersPending` 断言失败或阻塞 `db.close()`（见 `test/widget_test.dart` 中的 `unmountAndFlushDriftTimers`）。
+  * **Drift 一次性查询避坑**：在 `FutureProvider` 或 `testWidgets`（`FakeAsync`）中严禁使用 `dao.watchXxx().first` 做一次性读取（Drift `watch()` 依赖 `Timer(Duration.zero)` 推送首帧，会与 `FakeAsync` 死锁）；一律使用对应的 `.get()` 一次性方法（如 `ReviewDao.getActiveReviews()`）。
   * `flutter_svg` 对中文 `<text>` 支持不稳定：所有版画 SVG 中的中文/等宽文字均已拆为原生 Flutter `Text` 叠加在 `Stack` 上，SVG 仅负责纯矢量几何图形。
 
 ---
@@ -90,8 +91,7 @@
 * **其余 Tab 当前状态**
   * `lib/features/settings/presentation/settings_placeholder_screen.dart` — **已实装**日夜切换、三套版画色系、海报滤镜、手动打板开关与 10 枚徽标图鉴（阶段 5 再补影视源测速、VPS 同步配置与 JSON/CSV 导出）
   * `lib/features/library/presentation/library_placeholder_screen.dart` — 占位页（待阶段 5 实现）
-  * `lib/features/stats/presentation/stats_placeholder_screen.dart` — 占位页（待阶段 4 实现）
-  * `lib/features/reviews/presentation/reviews_placeholder_screen.dart` — 占位页（待阶段 4 实现）
+  * 统计中心与影评票根页已于阶段 4 正式实装并移除旧占位页
 
 ---
 
@@ -115,33 +115,48 @@
   * `lib/features/player/presentation/sleep_guard_dialog.dart` — 防睡着核对弹窗（按最后触控时间修正 / 快捷减时长 / 保留原纪录），已挂载在 `ReelShell` 启动及切回前台生命周期中自动检查弹出
   * `lib/features/player/presentation/reel_playback_launcher.dart` — 统一放映启动器，已接入 `HomeScreen._handleLaunchMedia`（胶卷点击、`ACTION · 继续播放` 按钮与待看剧目单均已打通）
 
-### ✅ 自动化测试覆盖（25/25 全部通过）
+### ✅ 阶段 4：统计中心模块化看板与实体电影票根影评页
+
+* **统计中心模块化看板（对齐 `docs/prototype.html` 5.3 与 SPEC 3.4）**
+  * `lib/features/stats/models/stats_module_config.dart` — 10 个内置统计板块（总览档案、光影编年史、30 枚观影徽章殿堂、精确放映日志、28 天月相热力图、24H 星象作息盘、个人最高纪录、黑胶分区偏好、手机 vs iPad 设备对比、追剧通关率）与 `StatsLayoutController`（持久化隐藏开关与拖拽排序至 `SharedPreferences`，严禁删除）
+  * `lib/features/stats/models/reel_badges.dart` — 完整收录 `prototype.html` 全部 **30 枚观影徽章**（24 常规 + 6 隐藏），含 30 枚纯矢量几何版画 SVG 与基于真实 SQLite 数据的动态解锁评估引擎
+  * `lib/features/stats/providers/stats_providers.dart` — `statsPeriodProvider`（`日/月/年/全部`）与响应式 `statsDashboardProvider`（实时聚合 `StatsDao`、年代编年史、连续放映天数与 30 枚徽章状态）
+  * `lib/features/stats/presentation/stats_screen.dart` 及 `widgets/`：
+    * `stats_card_shell.dart` — 锐利零圆角档案卡片与暗房星盘卡
+    * `stats_overview_cards.dart` — 总览档案表、光影编年史（80s–20s 柱状标尺）、精确放映日志（带片名徽标与精确 `HH:mm:ss - HH:mm:ss`）、个人最高纪录殿堂、追剧通关率
+    * `stats_visual_cards.dart` — 28 天 5 阶月相热力图（点击查看当日耗时）、暗房 24H 星象作息盘、黑胶分区环形图、手机 vs iPad 设备对比条
+    * `badge_hall_card.dart` — 30 枚徽章殿堂（`全部(30)` / `已解锁` / `隐藏(6)` 筛选 + `揭晓隐藏成就` 开关 + 灰度锁态 + 点击弹出 196×196 高清典藏详情卡）
+    * `module_manager_dialog.dart` — 支持 `ReorderableListView` 拖拽排序、上下微调与开关隐藏的板块管理弹窗
+    * iPad 横屏（`>= 720dp`）自动切换双列看板布局
+* **实体复古电影票根影评页（对齐 `docs/prototype.html` 5.4 与 SPEC 3.5）**
+  * `lib/features/reviews/providers/reviews_providers.dart` — `reviewTicketsProvider`（关联作品与 A–Z 胶卷代号，零装饰数字序号）与 `mediaReviewContextProvider`（聚合 `StatsDao.getMediaWatchSummary` 与 `NoteDao.getByMediaId`）
+  * `lib/features/reviews/presentation/widgets/cinema_ticket_card.dart` — 高拟真电影票根（骨白纸质版 `#F2EDE2` / 墨黑典藏版 `#13191B` 切换、左右半圆打孔缺口、虚线撕裂线、竖排条形码、竖排 `REEL · X`、`-12°` 朱红邮戳印章、四芒星评分）
+  * `lib/features/reviews/presentation/widgets/ticket_composer_dialog.dart` — 印制/编辑/软删除票根弹窗，选择作品自动带入观影起止日期与累计耗时，并列出本片快门时间戳笔记支持一键 `[HH:mm:ss]` 引用插入
+  * `lib/features/reviews/presentation/reviews_screen.dart` — 剧场票根册（骨白/墨黑筛选、单手快速翻面、iPad 横屏双列排布）；`ReelShell` 已正式接入 `StatsScreen` 与 `ReviewsScreen`（并清理旧占位页）
+  * `ReviewDao.getActiveReviews()` — 新增一次性查询方法供 `FutureProvider` 与测试安全读取
+
+### ✅ 自动化测试覆盖（31/31 全部通过）
 * `test/theme/reel_palette_test.dart`（7 项）：6 套 `prototype.html` 色板校验、`lerp`、5×4 滤镜矩阵、10 枚徽标 SVG、`AppearanceController` 持久化
 * `test/db/app_database_test.dart`（9 项）：5 张表 CRUD、`watch_sessions` `INSERT OR IGNORE` 防覆盖、`upsertIfNewer` 时间戳冲突解决、`StatsDao` 全部 9 类聚合查询
 * `test/widget_test.dart`（2 项）：手机 `390×844` 底栏 + 胶卷箭头切换 + 设置页切日间钴蓝；iPad `1024×768` 左侧导轨 + 胶卷横向拖拽
 * `test/player/watch_timer_engine_test.dart`（4 项）：缓冲/暂停不计秒与倍速双轨统计、暂停 < 10 分钟复用 UUID 与 ≥ 10 分钟自动切片开新 UUID、切后台 ≥ 10 分钟自动切片、2.5 小时防睡着检测触发与触控清零及修正落库
 * `test/player/player_flow_widget_test.dart`（3 项）：自动场记板 -> 播放页计时/暂停/倍速/无缝切源保留进度/快门笔记/归档全链路；手动打板模式等待下滑合板入画；下次启动自动弹出防睡着核对弹窗并修正 `watch_sessions`
+* `test/stats/stats_dashboard_test.dart`（4 项）：`StatsLayoutController` 隐藏/拖拽排序持久化、30 枚徽章目录与实时 DB 解锁评估（含 03:33 隐藏成就）、手机端统计看板切换维度/徽章详情/隐藏揭晓/板块管理、iPad 横屏双列看板
+* `test/reviews/reviews_ticket_test.dart`（2 项）：骨白/墨黑实体票根渲染与切换、印制票根自动带入观影汇总与一键引用快门笔记、软删除归档、iPad 横屏双列票根册
 
 ---
 
-## 四、后续待办路线与阶段 4 交接入口
+## 四、后续待办路线与阶段 5 交接入口
 
-### ⏭️ 下一步：阶段 4（统计中心模块化看板 + 实体电影票根影评页）
+### ⏭️ 下一步：阶段 5（影库完整 UI + 元数据/开源源双轨 + 个人 VPS 同步 + CI 自动打包）
 1. **接入点位置**：
-   * 统计页替换 `lib/features/stats/presentation/stats_placeholder_screen.dart`（并在 `ReelShell` 接入），所有聚合查询已就绪于 `StatsDao`（`getPeriodSummary`、`getWatchTimeline`、`getDailyHeatmap`、`getHourlyDistribution`、`getPersonalRecords`、`getCategorySplit`、`getDeviceSplit`、`getCompletionStats`、`getMediaWatchSummary`）。
-   * 影评页替换 `lib/features/reviews/presentation/reviews_placeholder_screen.dart`，CRUD 与软删除已就绪于 `ReviewDao`、时间戳笔记已就绪于 `NoteDao`。
-2. **阶段 4 核心交付项**（视觉样式优先参考 `docs/prototype.html`）：
-   * **统计中心模块化看板**：
-     * `日 / 月 / 年 / 全部` 时间维度切换 + 「板块管理」弹窗（支持自由开关隐藏与拖拽排序，持久化至 `SharedPreferences`，不提供删除）。
-     * 精确放映日志（剪辑台时间轴色块，`HH:mm:ss - HH:mm:ss`、净观看时长、倍速）、28 天月相观影热力图、24 小时星象作息盘、个人最高纪录殿堂、分区偏好黑胶环形图、设备对比（手机 vs iPad）、追剧通关率。
-     * **30 枚观影徽章殿堂**（严格对齐 `docs/prototype.html` 中 24 枚常规 + 6 枚隐藏徽章及点击弹出高清详情卡）。
-   * **实体复古电影票根影评页**：
-     * 两侧半圆打孔缺口、撕裂虚线、竖排 SVG 条形码、倾斜朱红邮戳印章，支持**骨白纸质版**与**墨黑典藏版**票面切换。
-     * 撰写/编辑影评时自动带入 `StatsDao.getMediaWatchSummary(mediaId)` 观影起止日期、累计耗时及 `NoteDao` 记录的时间戳笔记。
-   * iPad 横屏（`>= 720dp`）自动切换为双列/多列看板布局。
-
-### 后续阶段规划
-* **阶段 5**：影库完整 UI（内嵌搜索/源状态/手动补录工具条、本周追更日历、猜你喜欢、2:3 网格）、TMDB/Bangumi 元数据、开源影视源双轨（JSON/XPath 解析 + `flutter_inappwebview` 嗅探 + WebDAV）、个人 VPS 同步后端（Go/FastAPI + SQLite + Docker Compose）与客户端增量同步队列、本地 JSON/CSV 导出、GitHub Actions 自动打包（Android APK + iPad IPA）。
+   * 影库页替换 `lib/features/library/presentation/library_placeholder_screen.dart`（并在 `ReelShell` 接入），点击任意剧目可直接调用 `ReelPlaybackLauncher.launch(...)` 进入场记板与播放页。
+   * 设置页完善 `lib/features/settings/presentation/settings_placeholder_screen.dart`（补全开源影视源管理/一键测速、VPS 同步地址与 `X-ReelLog-Token` 配置、本地 JSON/CSV 一键导出）。
+2. **阶段 5 核心交付项**：
+   * **影库完整 UI**（视觉对齐 `docs/prototype.html`）：内嵌在内容流中的轻量工具条（全局搜索框、影视源状态入口、手动场记板补录弹窗）、分区切换（日漫/美漫/国产剧/电影）、本周追更日历、猜你喜欢、透气极简 2:3 海报网格（手机 2 列 / iPad 4 列）。
+   * **元数据与开源影视源双轨**：TMDB / Bangumi 元数据检索服务（`dio`）；规则解析源（JSON/XPath 并发解析 `m3u8`/`mp4` 直链）+ `flutter_inappwebview` 嗅探兜底 + WebDAV 挂载。
+   * **个人 VPS 极简同步服务与客户端增量同步队列**：`server/` 目录提供 Go 或 FastAPI + SQLite + `Dockerfile` + `docker-compose.yml`（严格按 SPEC 4.3 实现 `X-ReelLog-Token` 校验、`/api/sync/version`、`/api/sync/pull`、`/api/sync/push`）；客户端实现断网队列与后台/归档静默推送。
+   * **数据导出与 CI 自动打包**：本地 JSON / CSV 一键导出；`.github/workflows/build.yml` 配置 Android APK 与 iPad IPA 自动构建流水线。
 
 ---
 
@@ -149,5 +164,5 @@
 
 ```text
 请先阅读 docs/WORKLOG.md、docs/SPEC.md 和 docs/prototype.html（注意：UI 与配色如有冲突，以最终版 docs/prototype.html 为准）。
-目前阶段 1、阶段 2 和阶段 3 已完成且全部测试通过。请按阶段 4 的要求继续开发：实现统计中心模块化看板（日/月/年/全部切换、板块开关与拖拽排序、精确放映日志、28 天月相热力图、24 小时星象作息盘、个人纪录殿堂、分区黑胶环图、设备对比、30 枚观影徽章殿堂）以及实体电影票根影评页（骨白/墨黑切换、打孔缺口、竖排条形码、朱红邮戳、自动带入观影摘要与时间戳笔记），完成后运行 flutter analyze 和 flutter test 验证，并更新 docs/WORKLOG.md 后提交推送到 main。
+目前阶段 1～4 已全部完成且全部测试通过。请按阶段 5 的要求继续开发：完成影库完整 UI（内嵌搜索/源状态/手动补录工具条、本周追更日历、猜你喜欢、2:3 海报网格）、TMDB/Bangumi 元数据与开源影视源双轨（规则解析/WebDAV/嗅探）、设置页补全（源测速、VPS 同步配置、JSON/CSV 导出）、个人 VPS 同步服务端（FastAPI/Go + SQLite + Docker Compose）及 GitHub Actions 自动打包配置，完成后运行 flutter analyze 和 flutter test 验证，并更新 docs/WORKLOG.md 后提交推送到 main。
 ```

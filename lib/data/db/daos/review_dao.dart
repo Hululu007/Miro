@@ -25,6 +25,16 @@ class ReviewDao extends DatabaseAccessor<AppDatabase> with _$ReviewDaoMixin {
         .watch();
   }
 
+  /// 一次性查询所有未软删除的影评票根
+  Future<List<Review>> getActiveReviews() {
+    return (select(reviews)
+          ..where((t) => t.isDeleted.equals(false))
+          ..orderBy(<OrderingTerm Function(Reviews)>[
+            (t) => OrderingTerm.desc(t.updatedAt),
+          ]))
+        .get();
+  }
+
   Stream<List<Review>> watchByMediaId(String mediaId) {
     return (select(reviews)
           ..where(
