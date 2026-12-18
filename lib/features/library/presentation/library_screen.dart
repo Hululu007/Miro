@@ -185,10 +185,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     SourceSearchResult hit,
     List<MediaItem> allMedia,
   ) async {
+    final resolvedUrl =
+        await ref.read(sourceAggregatorProvider).resolvePlayPageForHit(hit);
+    if (!mounted) return;
     final capturedUrl = await WebViewSnifferScreen.open(
       context: context,
-      initialUrl: hit.pageUrl ?? 'https://example.com',
+      initialUrl: resolvedUrl.isNotEmpty
+          ? resolvedUrl
+          : (hit.pageUrl ?? 'https://example.com'),
       title: hit.title,
+      headers: hit.headers,
     );
     if (capturedUrl == null || !mounted) return;
     await _playSourceHit(
@@ -199,6 +205,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         title: hit.title,
         episodeLabel: '嗅探直链',
         streamUrl: capturedUrl,
+        headers: hit.headers,
       ),
       allMedia,
     );

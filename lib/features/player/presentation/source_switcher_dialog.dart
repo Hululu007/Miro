@@ -34,6 +34,7 @@ class SourceSwitcherDialog extends StatefulWidget {
     this.mediaTitle,
     this.onSearchSources,
     this.onOpenSniffer,
+    this.onSniffHit,
   });
 
   final List<VideoSource> sources;
@@ -43,6 +44,7 @@ class SourceSwitcherDialog extends StatefulWidget {
   final String? mediaTitle;
   final Future<List<SourceSearchResult>> Function()? onSearchSources;
   final Future<String?> Function()? onOpenSniffer;
+  final Future<String?> Function(SourceSearchResult hit)? onSniffHit;
 
   static Future<SourceSwitchSelection?> show({
     required BuildContext context,
@@ -53,6 +55,7 @@ class SourceSwitcherDialog extends StatefulWidget {
     String? mediaTitle,
     Future<List<SourceSearchResult>> Function()? onSearchSources,
     Future<String?> Function()? onOpenSniffer,
+    Future<String?> Function(SourceSearchResult hit)? onSniffHit,
   }) {
     return showDialog<SourceSwitchSelection>(
       context: context,
@@ -65,6 +68,7 @@ class SourceSwitcherDialog extends StatefulWidget {
         mediaTitle: mediaTitle,
         onSearchSources: onSearchSources,
         onOpenSniffer: onOpenSniffer,
+        onSniffHit: onSniffHit,
       ),
     );
   }
@@ -360,18 +364,39 @@ class _SourceSwitcherDialogState extends State<SourceSwitcherDialog> {
                         ),
                         if (_searchHits.isNotEmpty) ...<Widget>[
                           const SizedBox(height: 8),
-                          ..._searchHits.take(4).map(
+                          ..._searchHits.take(5).map(
                                 (hit) => Padding(
                                   padding: const EdgeInsets.only(bottom: 6),
                                   child: GestureDetector(
-                                    onTap: () => Navigator.of(context).pop(
-                                      SourceSwitchSelection(
-                                        sourceId: hit.sourceId,
-                                        sourceName:
-                                            '${hit.sourceName} · ${hit.episodeLabel}',
-                                        streamUrl: hit.streamUrl,
-                                      ),
-                                    ),
+                                    onTap: () async {
+                                      if (hit.isDirectPlayable) {
+                                        Navigator.of(context).pop(
+                                          SourceSwitchSelection(
+                                            sourceId: hit.sourceId,
+                                            sourceName:
+                                                '${hit.sourceName} · ${hit.episodeLabel}',
+                                            streamUrl: hit.streamUrl,
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      if (widget.onSniffHit != null) {
+                                        final sniffed =
+                                            await widget.onSniffHit!(hit);
+                                        if (sniffed != null &&
+                                            sniffed.trim().isNotEmpty &&
+                                            context.mounted) {
+                                          Navigator.of(context).pop(
+                                            SourceSwitchSelection(
+                                              sourceId: hit.sourceId,
+                                              sourceName:
+                                                  '${hit.sourceName} · 嗅探直链',
+                                              streamUrl: sniffed.trim(),
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    },
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 9,
@@ -382,7 +407,7 @@ class _SourceSwitcherDialogState extends State<SourceSwitcherDialog> {
                                         border: Border.all(color: palette.accent),
                                       ),
                                       child: Text(
-                                        '▶ ${hit.title} (${hit.sourceName})',
+                                        '${hit.isDirectPlayable ? '▶' : '↗'} ${hit.title} (${hit.sourceName})',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(

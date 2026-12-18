@@ -44,6 +44,22 @@ class SourceAggregatorService {
     return batches.expand((list) => list).toList(growable: false);
   }
 
+  /// 对 Kazumi 规则的详情页进一步解析第一集播放页链接，直达视频嗅探页
+  Future<String> resolvePlayPageForHit(SourceSearchResult hit) async {
+    final fallback = hit.pageUrl ?? '';
+    if (fallback.isEmpty) return fallback;
+    final src = await sourceDao.getById(hit.sourceId);
+    if (src == null ||
+        VideoSourceType.fromDb(src.type) != VideoSourceType.ruleJson) {
+      return fallback;
+    }
+    return await _ruleParser.resolvePlayPageUrl(
+          source: src,
+          detailOrSourceValue: fallback,
+        ) ??
+        fallback;
+  }
+
   Future<List<SourceSearchResult>> _searchSingle(
     VideoSource source,
     String keyword,

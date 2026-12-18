@@ -300,6 +300,19 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
             'https://www.google.com/search?q=${Uri.encodeQueryComponent(widget.mediaItem.title)}',
         title: widget.mediaItem.title,
       ),
+      onSniffHit: (hit) async {
+        final resolvedUrl =
+            await ref.read(sourceAggregatorProvider).resolvePlayPageForHit(hit);
+        if (!mounted) return null;
+        return WebViewSnifferScreen.open(
+          context: context,
+          initialUrl: resolvedUrl.isNotEmpty
+              ? resolvedUrl
+              : (hit.pageUrl ?? 'https://example.com'),
+          title: hit.title,
+          headers: hit.headers,
+        );
+      },
     );
     if (selection == null || !mounted) return;
 

@@ -17,21 +17,25 @@ class WebViewSnifferScreen extends StatefulWidget {
     super.key,
     required this.initialUrl,
     this.title = '网页视频流嗅探',
+    this.headers = const <String, String>{},
   });
 
   final String initialUrl;
   final String title;
+  final Map<String, String> headers;
 
   static Future<String?> open({
     required BuildContext context,
     required String initialUrl,
     String title = '网页视频流嗅探',
+    Map<String, String> headers = const <String, String>{},
   }) {
     return Navigator.of(context).push<String>(
       MaterialPageRoute<String>(
         builder: (_) => WebViewSnifferScreen(
           initialUrl: initialUrl,
           title: title,
+          headers: headers,
         ),
       ),
     );
@@ -101,10 +105,18 @@ class _WebViewSnifferScreenState extends State<WebViewSnifferScreen> {
         ),
       );
 
+    final ua = widget.headers['User-Agent'];
+    if (ua != null && ua.trim().isNotEmpty) {
+      controller.setUserAgent(ua.trim());
+    }
+
     final startUrl = widget.initialUrl.startsWith('http')
         ? widget.initialUrl
         : 'about:blank';
-    controller.loadRequest(Uri.parse(startUrl));
+    controller.loadRequest(
+      Uri.parse(startUrl),
+      headers: widget.headers,
+    );
     _webViewController = controller;
   }
 

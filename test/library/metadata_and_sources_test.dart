@@ -317,5 +317,186 @@ void main() {
         isNotNull,
       );
     });
+
+    test('RuleSourceParser natively runs Kazumi XPath + API v9 rules and imports arrays/Base64/TVBox', () async {
+      // 1. JSON Array import (like Kazumi index/bundle export)
+      final arrayDrafts = RuleSourceParser.parseImportPayload(
+        jsonEncode(<Map<String, Object?>>[
+          <String, Object?>{
+            'api': '9',
+            'name': 'BlBl 规则',
+            'baseURL': 'https://blbl.example.test/',
+            'searchURL': 'https://blbl.example.test/search/@keyword',
+            'searchList': '//ul[@class="list"]/li',
+            'searchName': '//h2/a',
+            'searchResult': '//h2/a',
+          },
+          <String, Object?>{
+            'api': '9',
+            'name': '第二规则',
+            'baseURL': 'https://second.example.test/',
+          },
+        ]),
+      );
+      expect(arrayDrafts.length, 2);
+      expect(arrayDrafts.first.name, 'BlBl 规则');
+
+      // 2. Kazumi Base64 share string import
+      final singleRuleJson = jsonEncode(<String, Object?>{
+        'api': '9',
+        'name': 'Base64 分享规则',
+        'baseURL': 'https://b64.test/',
+      });
+      final b64Drafts = RuleSourceParser.parseImportPayload(
+        base64Encode(utf8.encode(singleRuleJson)),
+      );
+      expect(b64Drafts.single.name, 'Base64 分享规则');
+
+      // 3. TVBox sites JSON with // comments
+      final tvboxDrafts = RuleSourceParser.parseImportPayload('''
+// TVBox 订阅示例
+{
+  "sites": [
+    {"key": "demo", "name": "公开接口源", "type": 1, "api": "https://api.tvbox.test/provide/vod/"}
+  ]
+}
+''');
+      expect(tvboxDrafts.single.name, '公开接口源');
+
+      // 4. GitHub blob -> raw URL conversion
+      expect(
+        RuleSourceParser.normalizeRawJsonUrl(
+          'https://github.com/Predidit/KazumiRules/blob/main/AGE.json',
+        ),
+        'https://raw.githubusercontent.com/Predidit/KazumiRules/main/AGE.json',
+      );
+
+      // 5. Real Kazumi XPath + chapterRoads/chapterResult + Kazumi API v9 execution
+      final now = DateTime.now().toUtc();
+      final kazumiXpathSource = VideoSource(
+        sourceId: 'kzm-xpath',
+        name: 'Kazumi XPath',
+        type: VideoSourceType.ruleJson.dbValue,
+        rulePayload: jsonEncode(<String, Object?>{
+          'api': '5',
+          'name': 'Kazumi XPath',
+          'baseURL': 'https://kzm.test/',
+          'searchURL': 'https://kzm.test/s?wd=@keyword',
+          'searchList': '//ul[@class="list"]/li',
+          'searchName': '//h2/a',
+          'searchResult': '//h2/a',
+          'chapterRoads': '//div[@class="road"]',
+          'chapterResult': '//a',
+          'referer': 'https://kzm.test/',
+        }),
+        priority: 1,
+        enabled: true,
+        updatedAt: now,
+      );
+
+      final kazumiApiSource = VideoSource(
+        sourceId: 'kzm-api',
+        name: 'Kazumi API v9',
+        type: VideoSourceType.ruleJson.dbValue,
+        rulePayload: jsonEncode(<String, Object?>{
+          'api': '9',
+          'name': 'Kazumi API v9',
+          'baseURL': 'https://api.kzm.test/',
+          'searchMode': 'api',
+          'chapterMode': 'api',
+          'searchApiConfig': <String, Object?>{
+            'request': <String, Object?>{
+              'method': 'GET',
+              'url': 'https://api.kzm.test/videos/search',
+              'query': <String, Object?>{'q': '@keyword'},
+            },
+            'listPath': r'$.data.videos[*]',
+            'namePath': r'$.name',
+            'sourcePath': r'$.id',
+          },
+          'chapterApiConfig': <String, Object?>{
+            'request': <String, Object?>{
+              'method': 'GET',
+              'url': 'https://api.kzm.test/videos/@source',
+            },
+            'format': 'nested',
+            'variables': <String, Object?>{'slug': r'$.data.slug'},
+            'episodePage': <String, Object?>{
+              'url': 'https://api.kzm.test/video/@slug/play',
+              'query': <String, Object?>{
+                'source': '@roadIndex',
+                'episode': '@episodeIndex',
+              },
+            },
+          },
+        }),
+        priority: 2,
+        enabled: true,
+        updatedAt: now,
+      );
+
+      final dio = Dio();
+      dio.httpClientAdapter = _StubHttpAdapter((opts) async {
+        if (opts.uri.host == 'kzm.test' && opts.uri.path == '/s') {
+          return _textResponse('''
+            <html><body>
+              <ul class="list">
+                <li><h2><a href="/detail/101">葬送的芙莉莲</a></h2></li>
+              </ul>
+            </body></html>
+          ''');
+        }
+        if (opts.uri.host == 'kzm.test' && opts.uri.path == '/detail/101') {
+          return _textResponse('''
+            <html><body>
+              <div class="road"><a href="/play/101-1">第01集</a></div>
+            </body></html>
+          ''');
+        }
+        if (opts.uri.host == 'api.kzm.test' &&
+            opts.uri.path == '/videos/search') {
+          return _textResponse(
+            jsonEncode(<String, Object?>{
+              'data': <String, Object?>{
+                'videos': <Map<String, Object?>>[
+                  <String, Object?>{'id': 'vid_42', 'name': '双城之战'},
+                ],
+              },
+            }),
+          );
+        }
+        if (opts.uri.host == 'api.kzm.test' &&
+            opts.uri.path == '/videos/vid_42') {
+          return _textResponse(
+            jsonEncode(<String, Object?>{
+              'data': <String, Object?>{'slug': 'arcane_99'},
+            }),
+          );
+        }
+        return _textResponse('', statusCode: 404);
+      });
+
+      final parser = RuleSourceParser(dio: dio);
+
+      final xpathHits = await parser.search(kazumiXpathSource, '芙莉莲');
+      expect(xpathHits.length, 1);
+      expect(xpathHits.first.title, '葬送的芙莉莲');
+      expect(xpathHits.first.pageUrl, 'https://kzm.test/detail/101');
+      expect(xpathHits.first.headers['Referer'], 'https://kzm.test/');
+
+      final resolvedEp = await parser.resolvePlayPageUrl(
+        source: kazumiXpathSource,
+        detailOrSourceValue: xpathHits.first.pageUrl!,
+      );
+      expect(resolvedEp, 'https://kzm.test/play/101-1');
+
+      final apiHits = await parser.search(kazumiApiSource, '双城');
+      expect(apiHits.length, 1);
+      expect(apiHits.first.title, '双城之战');
+      expect(
+        apiHits.first.pageUrl,
+        'https://api.kzm.test/video/arcane_99/play?source=0&episode=0',
+      );
+    });
   });
 }
