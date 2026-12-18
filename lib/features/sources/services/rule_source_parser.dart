@@ -44,6 +44,10 @@ class RuleSourceParser {
 
   final Dio _dio;
 
+  static const String _defaultUserAgent =
+      'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
   /// 解析单个 `rule_json` 源并返回检索到的直链或嗅探页面列表
   Future<List<SourceSearchResult>> search(
     VideoSource source,
@@ -1036,6 +1040,8 @@ class RuleSourceParser {
     final ua = (config['userAgent'] as String?)?.trim() ?? '';
     if (ua.isNotEmpty && !out.containsKey('User-Agent')) {
       out['User-Agent'] = ua;
+    } else if (!out.containsKey('User-Agent')) {
+      out['User-Agent'] = _defaultUserAgent;
     }
     return out;
   }
