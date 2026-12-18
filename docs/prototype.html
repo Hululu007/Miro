@@ -1,0 +1,3026 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>放映室 ReelLog · 日夜双态剧场版画原型</title>
+  <style>
+    /* ============================================================
+       1. 全局日夜双态 × 三套版画主题色彩变量系统 (零外部依赖)
+       ============================================================ */
+    :root {
+      --font-serif: Georgia, "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
+      --font-mono: "Courier New", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    /* ---------- 主题一：锈湖朱墨 (Rusty) ---------- */
+    [data-theme="rusty"][data-mode="dark"] {
+      --bg: #111618;
+      --surface: #182224;
+      --surface-alt: #131B1D;
+      --home-upper: #111618;
+      --home-lower: #111618;
+      --ink: #0E1315;
+      --paper: #EAE5DA;
+      --text: #EAE5DA;
+      --text-muted: #96A3A0;
+      --accent: #A82820;
+      --sub: #2E5254;
+      --bronze: #A68C63;
+      --line: rgba(234, 229, 218, 0.16);
+      --border-strong: rgba(234, 229, 218, 0.28);
+      --shadow-hard: rgba(0, 0, 0, 0.65);
+      --nav-bg: #0D1214;
+      --nav-border: rgba(166, 140, 99, 0.42);
+      --nav-inactive: rgba(234, 229, 218, 0.45);
+      --nav-hover: #EAE5DA;
+      --lily-petal-light: #EAE5DA;
+      --lily-petal-mid: #D8D2C5;
+      --lily-stroke: #0E1315;
+      --lily-stroke-w: 1.3;
+    }
+
+    [data-theme="rusty"][data-mode="light"] {
+      --bg: #EAE5DA;
+      --surface: #F2EDE2;
+      --surface-alt: #E2DCD0;
+      --home-upper: #EAE5DA;
+      --home-lower: #EAE5DA;
+      --ink: #13191B;
+      --paper: #EAE5DA;
+      --text: #13191B;
+      --text-muted: #525D5E;
+      --accent: #A82820;
+      --sub: #2E5254;
+      --bronze: #8E734B;
+      --line: rgba(19, 25, 27, 0.22);
+      --border-strong: #13191B;
+      --shadow-hard: #13191B;
+      --nav-bg: #EAE5DA;
+      --nav-border: rgba(19, 25, 27, 0.28);
+      --nav-inactive: rgba(19, 25, 27, 0.46);
+      --nav-hover: #13191B;
+      --lily-petal-light: #FFFFFF;
+      --lily-petal-mid: #F6F2E8;
+      --lily-stroke: #13191B;
+      --lily-stroke-w: 1.8;
+    }
+
+    /* ---------- 主题二：先锋钴蓝 (Cobalt) ---------- */
+    [data-theme="cobalt"][data-mode="dark"] {
+      --bg: #0D111C;
+      --surface: #151C2E;
+      --surface-alt: #101624;
+      --home-upper: #0D111C;
+      --home-lower: #0D111C;
+      --ink: #090C14;
+      --paper: #E8EBF0;
+      --text: #E8EBF0;
+      --text-muted: #8E9AC2;
+      --accent: #1E40AF;
+      --sub: #B91C1C;
+      --bronze: #7A86A8;
+      --line: rgba(232, 235, 240, 0.16);
+      --border-strong: rgba(232, 235, 240, 0.28);
+      --shadow-hard: rgba(0, 0, 0, 0.72);
+      --nav-bg: #080B12;
+      --nav-border: rgba(122, 134, 168, 0.38);
+      --nav-inactive: rgba(232, 235, 240, 0.45);
+      --nav-hover: #E8EBF0;
+      --lily-petal-light: #E8EBF0;
+      --lily-petal-mid: #CFD5E2;
+      --lily-stroke: #090C14;
+      --lily-stroke-w: 1.3;
+    }
+
+    [data-theme="cobalt"][data-mode="light"] {
+      --bg: #E8EBF0;
+      --surface: #F2F4F8;
+      --surface-alt: #DDE2EA;
+      --home-upper: #E8EBF0;
+      --home-lower: #E8EBF0;
+      --ink: #0D111C;
+      --paper: #E8EBF0;
+      --text: #0D111C;
+      --text-muted: #4B5568;
+      --accent: #1E40AF;
+      --sub: #B91C1C;
+      --bronze: #5B6684;
+      --line: rgba(13, 17, 28, 0.2);
+      --border-strong: #0D111C;
+      --shadow-hard: #0D111C;
+      --nav-bg: #E8EBF0;
+      --nav-border: rgba(13, 17, 28, 0.26);
+      --nav-inactive: rgba(13, 17, 28, 0.46);
+      --nav-hover: #0D111C;
+      --lily-petal-light: #FFFFFF;
+      --lily-petal-mid: #F3F5FA;
+      --lily-stroke: #0D111C;
+      --lily-stroke-w: 1.8;
+    }
+
+    /* ---------- 主题三：暗房默片 (Silent) ---------- */
+    [data-theme="silent"][data-mode="dark"] {
+      --bg: #121212;
+      --surface: #1E1E1E;
+      --surface-alt: #171717;
+      --home-upper: #121212;
+      --home-lower: #121212;
+      --ink: #0B0B0B;
+      --paper: #E6E3DC;
+      --text: #E6E3DC;
+      --text-muted: #9A9790;
+      --accent: #9E2A2B;
+      --sub: #5E5B55;
+      --bronze: #A8A399;
+      --line: rgba(230, 227, 220, 0.16);
+      --border-strong: rgba(230, 227, 220, 0.28);
+      --shadow-hard: rgba(0, 0, 0, 0.72);
+      --nav-bg: #0A0A0A;
+      --nav-border: rgba(168, 163, 153, 0.36);
+      --nav-inactive: rgba(230, 227, 220, 0.45);
+      --nav-hover: #E6E3DC;
+      --lily-petal-light: #E6E3DC;
+      --lily-petal-mid: #D0CCC3;
+      --lily-stroke: #0B0B0B;
+      --lily-stroke-w: 1.3;
+    }
+
+    [data-theme="silent"][data-mode="light"] {
+      --bg: #E6E3DC;
+      --surface: #EFECE6;
+      --surface-alt: #DCD8D0;
+      --home-upper: #E6E3DC;
+      --home-lower: #E6E3DC;
+      --ink: #121212;
+      --paper: #E6E3DC;
+      --text: #121212;
+      --text-muted: #5A5750;
+      --accent: #9E2A2B;
+      --sub: #5E5B55;
+      --bronze: #76726A;
+      --line: rgba(18, 18, 18, 0.2);
+      --border-strong: #121212;
+      --shadow-hard: #121212;
+      --nav-bg: #E6E3DC;
+      --nav-border: rgba(18, 18, 18, 0.26);
+      --nav-inactive: rgba(18, 18, 18, 0.46);
+      --nav-hover: #121212;
+      --lily-petal-light: #FFFFFF;
+      --lily-petal-mid: #F4F2EC;
+      --lily-stroke: #121212;
+      --lily-stroke-w: 1.8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #07090A;
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      gap: 10px;
+      background-image:
+        linear-gradient(rgba(234, 229, 218, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(234, 229, 218, 0.03) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 真实封面版画双色滤镜 */
+    .print-filter-on .poster-art-wrap {
+      filter: grayscale(100%) contrast(155%) brightness(102%);
+    }
+    .print-filter-on .poster-art-wrap::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      mix-blend-mode: multiply;
+      opacity: 0.36;
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       2. 顶部控制栏：双端视图切换 + 日/夜模式一键切换
+       ============================================================ */
+    .stage-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+
+    .stage-bar {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      background: #0F1416;
+      border: 1px solid var(--bronze);
+    }
+
+    .stage-btn {
+      padding: 5px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: #EAE5DA;
+      opacity: 0.62;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stage-btn.active {
+      background: var(--accent);
+      color: #EAE5DA;
+      opacity: 1;
+      font-weight: 700;
+    }
+
+    /* ============================================================
+       3. 设备外框 + 丝网印刷颗粒层
+       ============================================================ */
+    .device-frame {
+      position: relative;
+      background: var(--bg);
+      border: 2px solid var(--bronze);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.88), 0 0 0 6px #050708;
+      overflow: hidden;
+      display: flex;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), height 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+    }
+
+    .device-frame.mode-phone {
+      width: min(390px, calc(100vw - 16px));
+      height: min(820px, calc(100vh - 66px));
+      flex-direction: column;
+    }
+
+    .device-frame.mode-ipad {
+      width: min(1024px, calc(100vw - 24px));
+      height: min(680px, calc(100vh - 66px));
+      flex-direction: row;
+    }
+
+    .device-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 48;
+      opacity: 0.055;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    }
+
+    /* ============================================================
+       4. 5 枚定制版画矢量图标导航栏 (无文字、无数字)
+       ============================================================ */
+    .ipad-rail {
+      display: none;
+      width: 70px;
+      flex-shrink: 0;
+      background: var(--nav-bg);
+      border-right: 1px solid var(--nav-border);
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 6px;
+      z-index: 35;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+    .device-frame.mode-ipad .ipad-rail { display: flex; }
+
+    .rail-seal {
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      position: relative;
+    }
+    .rail-seal::after {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border: 1px solid var(--accent);
+    }
+
+    .rail-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      align-items: center;
+    }
+
+    .rail-ver {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--bronze);
+      writing-mode: vertical-rl;
+      letter-spacing: 0.16em;
+    }
+
+    .app-shell {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .viewport {
+      position: relative;
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      z-index: 10;
+      background: var(--bg);
+      transition: background-color 0.25s ease;
+    }
+
+    .phone-nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: var(--nav-bg);
+      border-top: 1px solid var(--nav-border);
+      flex-shrink: 0;
+      z-index: 35;
+      height: 58px;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+    .device-frame.mode-ipad .phone-nav { display: none; }
+
+    @keyframes starBurst {
+      0% { transform: scale(0.4) rotate(-25deg); opacity: 0; }
+      70% { transform: scale(1.18) rotate(5deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .nav-icon-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      color: var(--nav-inactive);
+      transition: color 0.22s ease, transform 0.2s ease;
+    }
+    .rail-list .nav-icon-btn { width: 48px; height: 48px; }
+    .nav-icon-btn:hover { color: var(--nav-hover); }
+    .nav-icon-btn.active { color: var(--accent); }
+
+    .nav-icon-btn .nav-svg {
+      width: 24px;
+      height: 24px;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-icon-btn.active .nav-svg { transform: scale(1.12); }
+
+    .nav-diamond {
+      width: 5px;
+      height: 5px;
+      background: var(--accent);
+      transform: rotate(45deg);
+      margin-top: 5px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .nav-icon-btn.active .nav-diamond {
+      opacity: 1;
+      animation: starBurst 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-aura {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border: 1px dashed var(--accent);
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .nav-icon-btn.active .nav-aura {
+      opacity: 0.38;
+      animation: starBurst 0.38s ease forwards;
+    }
+
+    /* ============================================================
+       5. 首页：斜切剧场 + 白百合 + -14° 物理胶卷 (2:3 电影海报)
+       ============================================================ */
+    .home-stage {
+      position: relative;
+      min-height: 100%;
+      background: var(--home-upper);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* 选中影片氛围微光层 */
+    .home-ambient-tint {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.22;
+      transition: background 0.55s ease;
+    }
+
+    .home-lower-split {
+      position: absolute;
+      inset: 0;
+      background: var(--home-lower);
+      clip-path: polygon(0 56%, 100% 30%, 100% 100%, 0 100%);
+      pointer-events: none;
+      z-index: 2;
+      transition: background-color 0.25s ease;
+    }
+
+    .device-frame.mode-ipad .home-lower-split {
+      clip-path: polygon(0 62%, 100% 24%, 100% 100%, 0 100%);
+    }
+
+    /* 左上白百合（偏上，仅叶尖轻掠胶卷上缘，不阻挡拖拽） */
+    .lily-foreground {
+      position: absolute;
+      top: -48px;
+      left: -24px;
+      width: 300px;
+      height: 215px;
+      z-index: 26;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .lily-foreground.snap { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .device-frame.mode-ipad .lily-foreground {
+      width: 345px;
+      height: 228px;
+      top: -54px;
+      left: -14px;
+    }
+
+    .home-upper-meta {
+      position: relative;
+      z-index: 15;
+      padding: 14px 16px 0;
+      height: 106px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+    .device-frame.mode-ipad .home-upper-meta {
+      height: 94px;
+      padding: 14px 26px 0;
+    }
+
+    .index-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border: 1px solid var(--paper);
+      color: var(--paper);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      line-height: 1.25;
+    }
+    .index-box.theme-border { border-color: var(--border-strong); color: var(--text); }
+    .index-box.accent { border-color: var(--accent); color: var(--accent); }
+
+    /* 斜穿屏幕 -14° 的 35mm 物理胶卷 */
+    .film-zone {
+      position: relative;
+      z-index: 18;
+      margin: -4px 0 0;
+      padding: 10px 0;
+      cursor: grab;
+      touch-action: pan-y;
+    }
+    .film-zone:active { cursor: grabbing; }
+
+    .film-ribbon {
+      width: 156%;
+      margin-left: -28%;
+      transform: rotate(-14deg);
+      background: #0D1113;
+      border-top: 2px solid var(--paper);
+      border-bottom: 2px solid var(--paper);
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.56);
+      overflow: hidden;
+    }
+
+    .film-track {
+      display: inline-flex;
+      flex-direction: column;
+      will-change: transform;
+    }
+    .film-track.snap { transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .sprocket-strip {
+      height: 14px;
+      width: 100%;
+      background-color: #0D1113;
+      background-image: repeating-linear-gradient(
+        to right,
+        transparent 0px,
+        transparent 6px,
+        var(--paper) 6px,
+        var(--paper) 14px,
+        transparent 14px,
+        transparent 22px
+      );
+      background-size: 22px 6px;
+      background-repeat: repeat-x;
+      background-position: center;
+      opacity: 0.85;
+    }
+
+    .film-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 6px 420px;
+    }
+
+    .film-cell {
+      flex-shrink: 0;
+      width: 114px;
+      cursor: pointer;
+      opacity: 0.66;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .film-cell.active { opacity: 1; transform: scale(1.04); }
+
+    .film-meta-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      letter-spacing: 0.12em;
+      color: var(--bronze);
+      padding: 0 2px;
+    }
+
+    /* 标准 2:3 竖版电影长方形比例 (114 x 171) */
+    .film-poster-frame {
+      position: relative;
+      width: 114px;
+      height: 171px;
+      margin: 3px 0;
+      border: 1px solid rgba(234, 229, 218, 0.42);
+      overflow: hidden;
+      background: #0D1113;
+    }
+    .film-cell.active .film-poster-frame { border: 2px solid var(--accent); }
+
+    .poster-art-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .target-crosshair {
+      position: absolute;
+      inset: 5px;
+      pointer-events: none;
+      display: none;
+      z-index: 4;
+    }
+    .film-cell.active .target-crosshair { display: block; }
+
+    .film-nav-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 30;
+      width: 28px;
+      height: 28px;
+      background: rgba(14, 19, 21, 0.88);
+      border: 1px solid var(--paper);
+      color: var(--paper);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+    .film-nav-arrow:hover { background: var(--accent); border-color: var(--accent); }
+    .film-nav-arrow.left { left: 10px; }
+    .film-nav-arrow.right { right: 10px; }
+
+    /* ============================================================
+       5.2 首页下方区 (日夜双态自动适配)
+       ============================================================ */
+    .home-lower-stage {
+      position: relative;
+      z-index: 16;
+      padding: 6px 18px 18px;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .device-frame.mode-ipad .home-lower-stage {
+      padding: 4px 28px 20px;
+      gap: 12px;
+    }
+
+    .industrial-ruler-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--bronze);
+      letter-spacing: 0.14em;
+    }
+
+    .ruler-ticks {
+      flex: 1;
+      height: 8px;
+      background-image: repeating-linear-gradient(
+        to right,
+        var(--text) 0px,
+        var(--text) 1px,
+        transparent 1px,
+        transparent 7px
+      );
+      opacity: 0.36;
+    }
+
+    .program-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+    }
+    .device-frame.mode-ipad .program-grid {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 28px;
+    }
+
+    .program-hero { flex: 1.05; position: relative; }
+
+    .title-with-emblem {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .home-title {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .vernier-wrap {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .vernier-track {
+      position: relative;
+      flex: 1;
+      height: 12px;
+      border-bottom: 1.5px solid var(--border-strong);
+      background-image: repeating-linear-gradient(
+        to right,
+        var(--text) 0px,
+        var(--text) 1px,
+        transparent 1px,
+        transparent 6px
+      );
+      background-size: 6px 5px;
+      background-position: bottom;
+      background-repeat: repeat-x;
+      opacity: 0.85;
+    }
+
+    .vernier-fill {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 5px;
+      background: var(--accent);
+      transition: width 0.35s ease;
+    }
+
+    .vernier-needle {
+      position: absolute;
+      bottom: -2px;
+      width: 6px;
+      height: 12px;
+      background: var(--text);
+      transform: translateX(-50%);
+      transition: left 0.35s ease;
+    }
+
+    .action-stamp-btn {
+      margin-top: 12px;
+      width: 100%;
+      max-width: 290px;
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid var(--border-strong);
+      background: var(--accent);
+      color: #EAE5DA;
+      box-shadow: 4px 4px 0 var(--shadow-hard);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .action-stamp-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 var(--shadow-hard);
+    }
+
+    .action-stamp-stripe {
+      width: 18px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #EAE5DA,
+        #EAE5DA 4px,
+        #111618 4px,
+        #111618 8px
+      );
+      border-right: 1.5px solid var(--border-strong);
+    }
+
+    .action-stamp-label {
+      flex: 1;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+    }
+
+    .theater-schedule {
+      flex: 1;
+      position: relative;
+      border-top: 1px solid var(--line);
+      padding-top: 9px;
+    }
+
+    .schedule-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--bronze);
+    }
+
+    .schedule-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 4px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      color: var(--text);
+      transition: background 0.15s ease;
+    }
+    .schedule-row:hover { background: rgba(168, 40, 32, 0.08); }
+    .schedule-row:last-child { border-bottom: none; }
+
+    .lantern-corner {
+      position: absolute;
+      right: -8px;
+      bottom: -8px;
+      width: 64px;
+      height: 64px;
+      pointer-events: none;
+      opacity: 0.22;
+    }
+
+    /* ============================================================
+       6. 通用页面容器 (影库 / 统计 / 影评 / 设置 — 全面日夜自适应)
+       ============================================================ */
+    .archive-page {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      padding: 18px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-bottom: 1.5px solid var(--border-strong);
+      padding-bottom: 10px;
+      gap: 10px;
+    }
+
+    .page-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: var(--accent);
+    }
+
+    .page-h1 {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .wire-toolbar {
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+    }
+
+    .wire-search {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 6px;
+    }
+
+    .wire-search input {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 9px 0;
+      color: var(--text);
+    }
+
+    .wire-btn {
+      padding: 8px 11px;
+      border-left: 1.5px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text);
+      transition: background 0.15s ease;
+    }
+    .wire-btn:hover { background: rgba(168, 40, 32, 0.12); }
+    .wire-btn.accent { background: var(--accent); color: #EAE5DA; font-weight: 700; }
+
+    /* 本周追更日历条 */
+    .airing-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .airing-pill {
+      flex-shrink: 0;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      transition: border-color 0.15s ease;
+    }
+    .airing-pill:hover { border-color: var(--accent); }
+
+    .filter-strip { display: flex; gap: 6px; overflow-x: auto; }
+
+    .filter-tab {
+      flex-shrink: 0;
+      padding: 5px 12px;
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text);
+    }
+    .filter-tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #EAE5DA;
+      font-weight: 700;
+    }
+
+    .poster-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px 14px;
+    }
+    .device-frame.mode-ipad .poster-grid {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px 16px;
+    }
+
+    .poster-item { cursor: pointer; transition: transform 0.15s ease; }
+    .poster-item:hover { transform: translateY(-2px); }
+
+    .poster-box {
+      position: relative;
+      aspect-ratio: 2 / 3;
+      border: 1.5px solid var(--border-strong);
+      background: #0D1113;
+      overflow: hidden;
+      box-shadow: 3px 3px 0 var(--shadow-hard);
+    }
+
+    .poster-status {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 2px 5px;
+      background: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      color: #EAE5DA;
+      z-index: 5;
+    }
+
+    /* ============================================================
+       7. 统计页 & 徽章殿堂 & 设置页
+       ============================================================ */
+    .seg-bar {
+      display: inline-flex;
+      border: 1.5px solid var(--border-strong);
+    }
+    .seg-item {
+      padding: 5px 11px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      border-right: 1px solid var(--line);
+      color: var(--text);
+    }
+    .seg-item:last-child { border-right: none; }
+    .seg-item.active { background: var(--accent); color: #EAE5DA; font-weight: 700; }
+
+    .ledger-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .device-frame.mode-ipad .ledger-grid {
+      grid-template-columns: repeat(2, 1fr);
+      align-items: start;
+    }
+
+    .ledger-card {
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      padding: 14px;
+      box-shadow: 3px 3px 0 var(--shadow-hard);
+    }
+
+    .ledger-card.dial-card {
+      background: #0E1315;
+      color: #EAE5DA;
+      border-color: var(--bronze);
+      box-shadow: 3px 3px 0 var(--accent);
+    }
+
+    .ledger-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--bronze);
+    }
+
+    .summary-cells {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 1px solid var(--line);
+    }
+    .summary-cell {
+      padding: 10px 8px;
+      border-right: 1px solid var(--line);
+      text-align: center;
+    }
+    .summary-cell:last-child { border-right: none; }
+
+    .timeline-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-left: 3px solid var(--accent);
+      background: var(--surface-alt);
+      border-top: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 7px;
+    }
+    .timeline-row:last-child { margin-bottom: 0; }
+
+    .badge-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      max-height: 340px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .device-frame.mode-ipad .badge-grid {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .badge-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .badge-filter-btn {
+      padding: 3px 8px;
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .badge-filter-btn.active {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #EAE5DA;
+      font-weight: 700;
+    }
+
+    .era-ruler {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      align-items: end;
+      height: 76px;
+      padding: 10px 6px 6px;
+      border-top: 1px dashed var(--line);
+      border-bottom: 1.5px solid var(--border-strong);
+      margin: 10px 0 8px;
+    }
+    .era-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+    .era-bar {
+      width: 100%;
+      max-width: 24px;
+      background: var(--text);
+      transition: height 0.3s ease;
+    }
+    .era-bar.peak { background: var(--accent); }
+
+    .badge-item {
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .badge-item:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .badge-item.locked { opacity: 0.48; filter: grayscale(85%); }
+
+    .badge-art-box {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      margin-bottom: 6px;
+      background: #0E1315;
+    }
+
+    .moon-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px 6px;
+    }
+    .moon-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      color: var(--text-muted);
+    }
+
+    /* 设置页控件 */
+    .emblem-preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      margin-bottom: 10px;
+    }
+
+    .emblem-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .emblem-cell {
+      padding: 8px 4px;
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .emblem-cell.active {
+      border: 1.5px solid var(--accent);
+      box-shadow: 2px 2px 0 var(--accent);
+    }
+
+    .theme-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .theme-pick {
+      padding: 8px 6px;
+      border: 1.5px solid var(--line);
+      background: var(--surface-alt);
+      color: var(--text);
+      text-align: left;
+    }
+    .theme-pick.active {
+      border-color: var(--accent);
+      box-shadow: 2px 2px 0 var(--accent);
+    }
+
+    .swatch-strip {
+      display: flex;
+      height: 14px;
+      border: 1px solid var(--border-strong);
+      margin-bottom: 6px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-top: 1px solid var(--line);
+      gap: 10px;
+    }
+
+    .arch-switch {
+      width: 38px;
+      height: 20px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface-alt);
+      position: relative;
+      flex-shrink: 0;
+      transition: background 0.2s ease;
+    }
+    .arch-switch.on { background: var(--accent); border-color: var(--accent); }
+    .arch-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 12px;
+      height: 13px;
+      background: var(--text);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .arch-switch.on::after {
+      transform: translateX(18px);
+      background: #EAE5DA;
+    }
+
+    /* ============================================================
+       8. 影评页：实体剧场电影票根 (自适应日夜票面)
+       ============================================================ */
+    .tickets-wrap {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    .device-frame.mode-ipad .tickets-wrap { grid-template-columns: repeat(2, 1fr); }
+
+    .ticket {
+      position: relative;
+      display: flex;
+      min-height: 174px;
+      border: 1.5px solid var(--border-strong);
+      box-shadow: 4px 4px 0 var(--shadow-hard);
+    }
+    .ticket.auto-face { background: var(--surface); color: var(--text); }
+    .ticket.bone { background: #F2EDE2; color: #13191B; border-color: #13191B; }
+    .ticket.ink { background: #13191B; color: #EAE5DA; border-color: var(--bronze); box-shadow: 4px 4px 0 var(--accent); }
+
+    .notch-l, .notch-r {
+      position: absolute;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 1.5px solid var(--border-strong);
+      transform: translateY(-50%);
+      z-index: 4;
+    }
+    .notch-l { left: -10px; }
+    .notch-r { right: -10px; }
+    .ticket.ink .notch-l, .ticket.ink .notch-r { border-color: var(--bronze); }
+    .ticket.bone .notch-l, .ticket.bone .notch-r { border-color: #13191B; }
+
+    .ticket-body {
+      width: 73%;
+      padding: 14px 12px 12px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .ticket-stub {
+      width: 27%;
+      border-left: 1.5px dashed currentColor;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .postmark {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 4px 6px;
+      border: 1.5px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      transform: rotate(-12deg);
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       9. 全局 OVERLAY：ACTION 场记板 + 实时播放器 + 弹窗 + Toast
+       ============================================================ */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 55;
+      display: none;
+    }
+    .overlay.open { display: flex; }
+
+    .action-overlay {
+      background: #0D1113;
+      color: #EAE5DA;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .shutter-wipe {
+      position: absolute;
+      inset: -40%;
+      background: var(--accent);
+      transform: rotate(-14deg) translateY(-120%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .shutter-wipe.sweep { transform: rotate(-14deg) translateY(0%); }
+
+    .clapper-unit {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      max-width: 296px;
+      border: 2px solid #EAE5DA;
+      background: #0D1113;
+      box-shadow: 8px 8px 0 var(--accent);
+    }
+
+    .clapper-top {
+      height: 32px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #EAE5DA,
+        #EAE5DA 12px,
+        #0D1113 12px,
+        #0D1113 24px
+      );
+      border-bottom: 2px solid #EAE5DA;
+      transform-origin: left bottom;
+      transform: rotate(-28deg);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .clapper-top.snapped { transform: rotate(0deg); }
+
+    .player-overlay {
+      background: #0C1012;
+      flex-direction: column;
+      color: #EAE5DA;
+    }
+
+    @keyframes blinkRec { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+    .rec-lamp { width: 8px; height: 8px; background: var(--accent); display: inline-block; }
+    .rec-lamp.on { animation: blinkRec 1s steps(2, start) infinite; }
+
+    .modal-bg {
+      background: rgba(7, 9, 10, 0.84);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 370px;
+      max-height: 86%;
+      background: var(--surface);
+      color: var(--text);
+      border: 2px solid var(--border-strong);
+      box-shadow: 6px 6px 0 var(--accent);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .toast-stack {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      width: 90%;
+      max-width: 340px;
+    }
+
+    .toast-card {
+      background: #0E1315;
+      color: #EAE5DA;
+      border: 1.5px solid var(--accent);
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body data-theme="rusty" data-mode="dark">
+
+  <!-- 顶部控制栏：设备视图 + 夜间/日间模式一键切换 -->
+  <div class="stage-controls">
+    <div class="stage-bar">
+      <button id="btn-phone" class="stage-btn active" onclick="setDevice('phone')">手机视图</button>
+      <button id="btn-ipad" class="stage-btn" onclick="setDevice('ipad')">iPad 横屏</button>
+    </div>
+    <div class="stage-bar">
+      <button id="btn-dark" class="stage-btn active" onclick="setMode('dark')">☾ 夜间模式</button>
+      <button id="btn-light" class="stage-btn" onclick="setMode('light')">☀ 日间模式</button>
+    </div>
+  </div>
+
+  <!-- 主设备外框 -->
+  <div id="device-frame" class="device-frame mode-phone">
+    <!-- iPad 左侧竖向图标导轨 -->
+    <aside class="ipad-rail">
+      <div class="rail-seal">映</div>
+      <div id="rail-nav" class="rail-list"></div>
+      <div id="rail-vps" class="rail-ver">VPS·SYNC</div>
+    </aside>
+
+    <!-- 主内容与手机底部图标栏 -->
+    <div class="app-shell">
+      <main id="viewport" class="viewport no-scrollbar"></main>
+      <nav id="phone-nav" class="phone-nav"></nav>
+    </div>
+
+    <!-- 全局 OVERLAY 1：先锋版画 ACTION 过场 -->
+    <div id="action-overlay" class="overlay action-overlay" onclick="snapActionNow()">
+      <div id="shutter-wipe" class="shutter-wipe"></div>
+      <svg viewBox="0 0 360 220" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;opacity:0.45;" preserveAspectRatio="xMidYMid slice">
+        <line x1="0" y1="36" x2="360" y2="36" stroke="#EAE5DA" stroke-width="0.6" stroke-dasharray="4 4"/>
+        <line x1="0" y1="184" x2="360" y2="184" stroke="#EAE5DA" stroke-width="0.6" stroke-dasharray="4 4"/>
+        <circle cx="180" cy="110" r="88" stroke="#EAE5DA" stroke-width="0.7" stroke-dasharray="2 5" fill="none"/>
+        <path d="M52 74 Q64 62 72 72 Q82 60 92 70 Q76 76 70 86 Q64 76 52 74 Z" fill="var(--accent)"/>
+        <path d="M304 128 L307 136 L315 139 L307 142 L304 150 L301 142 L293 139 L301 136 Z" fill="var(--accent)"/>
+      </svg>
+
+      <div class="clapper-unit">
+        <div id="clapper-top" class="clapper-top"></div>
+        <div style="padding:14px 16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(234,229,218,0.25);padding-bottom:8px;margin-bottom:10px;">
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--accent);font-weight:700;letter-spacing:0.16em;">✦ ACTION · ROLLING</span>
+            <span id="clap-take" style="font-family:var(--font-mono);font-size:10px;color:var(--bronze);">TAKE · A</span>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:9px;color:var(--bronze);letter-spacing:0.14em;">PROD. / 作品</div>
+          <div id="clap-title" style="font-family:var(--font-serif);font-size:20px;font-weight:700;margin:2px 0 10px;">葬送的芙莉莲</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(234,229,218,0.2);padding-top:8px;">
+            <div>
+              <div style="font-family:var(--font-mono);font-size:8px;color:var(--bronze);">EPISODE</div>
+              <div id="clap-ep" style="font-family:var(--font-mono);font-size:11px;margin-top:2px;">EP.08</div>
+            </div>
+            <div>
+              <div style="font-family:var(--font-mono);font-size:8px;color:var(--bronze);">START TIME</div>
+              <div id="clap-time" class="tabular" style="font-family:var(--font-mono);font-size:11px;color:var(--accent);font-weight:700;margin-top:2px;">21:14:05</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="clap-hint" style="position:relative;z-index:5;margin-top:16px;font-family:var(--font-mono);font-size:10px;letter-spacing:0.14em;color:var(--bronze);">
+        [ 点击画面立即打板入画 ]
+      </div>
+    </div>
+
+    <!-- 全局 OVERLAY 2：实时精确计时播放器 -->
+    <div id="player-overlay" class="overlay player-overlay">
+      <div style="padding:12px 14px;border-bottom:1px solid rgba(234,229,218,0.22);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border:1px solid var(--accent);font-family:var(--font-mono);font-size:10px;color:var(--accent);font-weight:700;">
+            <span id="rec-lamp" class="rec-lamp on"></span> REC
+          </span>
+          <div style="min-width:0;">
+            <div id="pl-title" style="font-family:var(--font-serif);font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">葬送的芙莉莲</div>
+            <div id="pl-ep" style="font-family:var(--font-mono);font-size:10px;color:var(--bronze);">EP.08 · 葬送的芙莉莲</div>
+          </div>
+        </div>
+        <button onclick="finishPlayback()" style="padding:7px 11px;background:var(--accent);color:#EAE5DA;font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:0.06em;flex-shrink:0;">
+          结束放映并归档
+        </button>
+      </div>
+
+      <div style="flex:1;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;">
+        <div style="position:relative;width:100%;max-width:520px;aspect-ratio:16/9;border:1.5px solid #EAE5DA;background:#080A0B;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+          <div id="pl-art" class="poster-art-wrap" style="position:absolute;inset:0;opacity:0.42;"></div>
+          <div style="position:relative;z-index:2;text-align:center;padding:12px;">
+            <div style="display:inline-block;padding:2px 8px;border:1px solid var(--bronze);font-family:var(--font-mono);font-size:9px;color:var(--bronze);letter-spacing:0.14em;margin-bottom:8px;">
+              OPEN-SOURCE STREAM · MPV CORE
+            </div>
+            <div id="pl-status" style="font-family:var(--font-serif);font-size:18px;font-weight:700;">放映中 · 精确计时运行</div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--bronze);margin-top:6px;">真实物理耗时与倍速影片进度双轨记录</div>
+          </div>
+          <div style="position:absolute;bottom:0;left:0;right:0;padding:8px 12px;background:rgba(14,19,21,0.9);border-top:1px solid rgba(234,229,218,0.2);">
+            <div style="height:4px;background:rgba(234,229,218,0.2);">
+              <div id="pl-bar" style="height:100%;width:18%;background:var(--accent);transition:width 1s linear;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="width:100%;max-width:520px;display:grid;grid-template-columns:repeat(3,1fr);border:1px solid rgba(234,229,218,0.28);">
+          <div style="padding:10px 8px;border-right:1px solid rgba(234,229,218,0.2);text-align:center;">
+            <div style="font-family:var(--font-mono);font-size:8px;color:var(--bronze);">START · 开拍</div>
+            <div id="pl-start" class="tabular" style="font-family:var(--font-mono);font-size:15px;font-weight:700;margin-top:4px;">21:14:05</div>
+          </div>
+          <div style="padding:10px 8px;border-right:1px solid rgba(234,229,218,0.2);text-align:center;background:rgba(168,40,32,0.14);">
+            <div style="font-family:var(--font-mono);font-size:8px;color:var(--accent);">PHYSICAL · 物理耗时</div>
+            <div id="pl-elapsed" class="tabular" style="font-family:var(--font-mono);font-size:15px;font-weight:700;color:#EAE5DA;margin-top:4px;">00:00:00</div>
+          </div>
+          <div style="padding:10px 8px;text-align:center;">
+            <div style="font-family:var(--font-mono);font-size:8px;color:var(--bronze);">SPEED · 倍速</div>
+            <div id="pl-speed-val" class="tabular" style="font-family:var(--font-mono);font-size:15px;font-weight:700;color:var(--bronze);margin-top:4px;">1.0x</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:12px 14px;border-top:1px solid rgba(234,229,218,0.22);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="display:flex;gap:8px;">
+          <button id="btn-pl-pause" onclick="togglePause()" style="padding:8px 14px;background:#EAE5DA;color:#111618;font-family:var(--font-mono);font-size:11px;font-weight:700;">暂停放映</button>
+          <button onclick="cycleSpeed()" style="padding:8px 12px;border:1px solid #EAE5DA;font-family:var(--font-mono);font-size:11px;">切换倍速</button>
+        </div>
+        <button onclick="captureShutterNote()" style="padding:8px 12px;border:1px solid var(--accent);color:#EAE5DA;font-family:var(--font-mono);font-size:11px;">
+          ✦ 快门笔记
+        </button>
+      </div>
+    </div>
+
+    <!-- 全局弹窗 -->
+    <div id="modal-bg" class="overlay modal-bg" onclick="if(event.target===this) closeModal()">
+      <div id="modal-box" class="modal-box"></div>
+    </div>
+
+    <!-- Toast 提示 -->
+    <div id="toast-stack" class="toast-stack"></div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. 10 枚备用「影片名字前置小图标」（剧场版画风微型 SVG）
+    // ============================================================
+    const EMBLEMS = [
+      { id: 'starburst', name: '锋芒星', svg: c => `<path d="M10 1 L12.2 7.8 L19 10 L12.2 12.2 L10 19 L7.8 12.2 L1 10 L7.8 7.8 Z" fill="${c}"/>` },
+      { id: 'lunar', name: '弯月环', svg: c => `<circle cx="10" cy="10" r="8" stroke="${c}" stroke-width="1.2" stroke-dasharray="2 2" fill="none"/><path d="M11.5 4.5 A5.5 5.5 0 1 0 11.5 15.5 A4.2 5.5 0 1 1 11.5 4.5 Z" fill="${c}"/>` },
+      { id: 'lantern', name: '提灯星环', svg: c => `<circle cx="10" cy="10" r="8" stroke="${c}" stroke-width="1.1" stroke-dasharray="1.5 2.5" fill="none"/><path d="M10 4 L13.5 10 L10 16 L6.5 10 Z" fill="${c}"/><line x1="10" y1="1" x2="10" y2="4" stroke="${c}" stroke-width="1.3"/>` },
+      { id: 'bird', name: '朱红飞鸟', svg: c => `<path d="M2 9 Q7 4 10 9 Q14 3 18 7 Q13 11 10 16 Q7 11 2 9 Z" fill="${c}"/>` },
+      { id: 'chess', name: '棋局王冠', svg: c => `<path d="M4 16 L6 8 L10 11 L14 8 L16 16 Z" fill="${c}"/><rect x="3" y="16.5" width="14" height="2" fill="${c}"/><circle cx="10" cy="5" r="1.8" fill="${c}"/>` },
+      { id: 'eye', name: '光圈之瞳', svg: c => `<path d="M1.5 10 Q10 3.5 18.5 10 Q10 16.5 1.5 10 Z" stroke="${c}" stroke-width="1.5" fill="none"/><circle cx="10" cy="10" r="3" fill="${c}"/>` },
+      { id: 'wing', name: '天鹅羽翼', svg: c => `<path d="M3 16 C 3 8, 9 4, 17 3 C 14 7, 13 10, 16 11 C 11 12, 9 14, 12 16 Z" fill="${c}"/>` },
+      { id: 'key', name: '剧场秘钥', svg: c => `<circle cx="6.5" cy="10" r="3.8" stroke="${c}" stroke-width="1.6" fill="none"/><line x1="10.3" y1="10" x2="18.5" y2="10" stroke="${c}" stroke-width="1.8"/><line x1="15" y1="10" x2="15" y2="14" stroke="${c}" stroke-width="1.6"/><line x1="17.8" y1="10" x2="17.8" y2="13" stroke="${c}" stroke-width="1.6"/>` },
+      { id: 'hourglass', name: '几何沙漏', svg: c => `<path d="M4 3 H16 L10 10 L16 17 H4 L10 10 Z" stroke="${c}" stroke-width="1.4" fill="none"/><polygon points="7,16 13,16 10,12" fill="${c}"/>` },
+      { id: 'curtain', name: '幕布双菱', svg: c => `<polygon points="6.5,3 11,10 6.5,17 2,10" fill="${c}"/><polygon points="13.5,3 18,10 13.5,17 9,10" stroke="${c}" stroke-width="1.4" fill="none"/>` }
+    ];
+
+    function getEmblemSvg(id, size = 16, color = 'var(--accent)') {
+      const targetId = state.globalEmblem || id || 'starburst';
+      const item = EMBLEMS.find(e => e.id === targetId) || EMBLEMS[0];
+      return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" style="display:inline-block;vertical-align:middle;flex-shrink:0;">${item.svg(color)}</svg>`;
+    }
+
+    function getRawEmblemSvg(id, size = 18, color = 'var(--accent)') {
+      const item = EMBLEMS.find(e => e.id === id) || EMBLEMS[0];
+      return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" style="display:inline-block;vertical-align:middle;flex-shrink:0;">${item.svg(color)}</svg>`;
+    }
+
+    // ============================================================
+    // 2. 影视作品、追更日历、待看单、观影徽章数据
+    // ============================================================
+    const SHOWS = [
+      { id: 'frieren', year: '2023', title: '葬送的芙莉莲', cat: '日漫', status: '在看', ep: 'EP.08', epTitle: '葬送的芙莉莲', pct: 68, hours: '11h 20m', emblem: 'lunar', posterType: 'frieren', tint: 'radial-gradient(circle at 75% 25%, #2E5254, transparent 65%)' },
+      { id: 'ghost', year: '2002', title: '攻壳机动队', cat: '日漫', status: '热映', ep: 'EP.14', epTitle: '全自动资本主义', pct: 54, hours: '8h 45m', emblem: 'eye', posterType: 'ghost', tint: 'radial-gradient(circle at 75% 25%, #1F4E5F, transparent 65%)' },
+      { id: 'arcane', year: '2024', title: '双城之战', cat: '美漫', status: '在看', ep: 'EP.09', epTitle: '你创造的怪物', pct: 42, hours: '6h 40m', emblem: 'curtain', posterType: 'arcane', tint: 'radial-gradient(circle at 75% 25%, #8A2320, transparent 65%)' },
+      { id: 'season', year: '2023', title: '漫长的季节', cat: '国产剧', status: '在看', ep: 'EP.06', epTitle: '向前看，别回头', pct: 76, hours: '6h 15m', emblem: 'chess', posterType: 'season', tint: 'radial-gradient(circle at 75% 25%, #9B7438, transparent 65%)' },
+      { id: 'actress', year: '2001', title: '千年女优', cat: '电影', status: '想看', ep: '正片', epTitle: '追寻画家的钥匙', pct: 90, hours: '1h 27m', emblem: 'key', posterType: 'actress', tint: 'radial-gradient(circle at 75% 25%, #A82820, transparent 65%)' },
+      { id: 'mononoke', year: '2007', title: '怪化猫', cat: '日漫', status: '想看', ep: 'EP.03', epTitle: '座敷童子', pct: 35, hours: '4h 10m', emblem: 'bird', posterType: 'mononoke', tint: 'radial-gradient(circle at 75% 25%, #8C231B, transparent 65%)' }
+    ];
+
+    const AIRING_WEEK = [
+      { day: '周五', title: '葬送的芙莉莲', ep: 'EP.09 更新', id: 'frieren' },
+      { day: '周六', title: '双城之战', ep: 'S2 EP.10', id: 'arcane' },
+      { day: '周日', title: '怪化猫', ep: '重映修复', id: 'mononoke' }
+    ];
+
+    const PLAYBILL = [
+      { id: 'arcane', title: '双城之战', tag: '美漫 · S2 EP.09', emblem: 'curtain' },
+      { id: 'actress', title: '千年女优', tag: '电影 · 4K 修复', emblem: 'key' },
+      { id: 'mononoke', title: '怪化猫', tag: '日漫 · EP.03', emblem: 'lantern' }
+    ];
+
+    const BADGES = [
+      // 24 个常规观影成就
+      { id: 'b01', name: '初映留影', desc: '在放映室完成人生第一部归档影片并生成观影日志', date: '2026.08.12', unlocked: true, hidden: false, art: 0 },
+      { id: 'b02', name: '午夜场常客', desc: '凌晨 2:00 后仍在放映厅观影累计满 10 次', date: '2026.11.24', unlocked: true, hidden: false, art: 1 },
+      { id: 'b03', name: '马拉松选手', desc: '单日连续沉浸观影突破 5 小时纪录', date: '2026.12.02', unlocked: true, hidden: false, art: 2 },
+      { id: 'b04', name: '百部达成', desc: '个人放映室累计归档剧目达到 100 部', date: '2026.12.10', unlocked: true, hidden: false, art: 3 },
+      { id: 'b05', name: '胶片收藏家', desc: '连续 14 天保持每日观影打卡不断档', date: '2026.12.16', unlocked: true, hidden: false, art: 4 },
+      { id: 'b06', name: '暗房剧评人', desc: '累计印制并归档 20 张实体剧场电影票根', date: '2026.12.08', unlocked: true, hidden: false, art: 5 },
+      { id: 'b07', name: '双端追剧者', desc: '在手机与 iPad 双端通过 VPS 无缝接力放映', date: '2026.12.14', unlocked: true, hidden: false, art: 6 },
+      { id: 'b08', name: '银盐守望者', desc: '单部作品累计观看时长超过 20 小时', date: '2026.11.19', unlocked: true, hidden: false, art: 7 },
+      { id: 'b09', name: '旧梦重温', desc: '将同一部心爱作品完整二刷并记录重温日志', date: '2026.11.30', unlocked: true, hidden: false, art: 8 },
+      { id: 'b10', name: '跨世纪旅人', desc: '观看过上映年份横跨 30 年以上的不同影片', date: '2026.12.05', unlocked: true, hidden: false, art: 9 },
+      { id: 'b11', name: '新番追光者', desc: '连续 4 周在连载更新当日准时完成追更', date: '2026.12.15', unlocked: true, hidden: false, art: 10 },
+      { id: 'b12', name: '快门捕手', desc: '在放映过程中使用快门功能记录满 30 条时间戳笔记', date: '2026.12.01', unlocked: true, hidden: false, art: 11 },
+      { id: 'b13', name: '星象观测员', desc: '在 24 小时的每一个整点时段都留下过观影足迹', date: '待解锁', unlocked: false, hidden: false, art: 12 },
+      { id: 'b14', name: '倍速炼金术', desc: '通过倍速播放累计节省超过 24 小时物理时间', date: '2026.11.27', unlocked: true, hidden: false, art: 13 },
+      { id: 'b15', name: '原速朝圣者', desc: '连续 10 部作品全程坚持 1.0x 原速沉浸观影', date: '2026.10.22', unlocked: true, hidden: false, art: 14 },
+      { id: 'b16', name: '剧场全勤生', desc: '自然月内累计观影天数达到 28 天及以上', date: '待解锁', unlocked: false, hidden: false, art: 15 },
+      { id: 'b17', name: '严苛评委', desc: '连续给出 5 张三星及以下的冷静影评票根', date: '2026.10.18', unlocked: true, hidden: false, art: 16 },
+      { id: 'b18', name: '五星礼赞', desc: '为 15 部直击灵魂的神作盖下满星朱红邮戳', date: '2026.12.11', unlocked: true, hidden: false, art: 17 },
+      { id: 'b19', name: '跨区漫游者', desc: '日漫、美漫、国产剧、电影四大分区均突破 10 部', date: '2026.11.15', unlocked: true, hidden: false, art: 18 },
+      { id: 'b20', name: '千小时殿堂', desc: '放映室累计真实物理观影时长突破 1,000 小时', date: '2026.12.12', unlocked: true, hidden: false, art: 19 },
+      { id: 'b21', name: '周末放映厅', desc: '连续 6 个周末单日观影时长均超过 3 小时', date: '待解锁', unlocked: false, hidden: false, art: 20 },
+      { id: 'b22', name: '场记大师', desc: '通过手动场记板打卡补录满 10 次院线或电视观影', date: '2026.11.09', unlocked: true, hidden: false, art: 21 },
+      { id: 'b23', name: '完结撒花', desc: '单月内彻底追完并归档 5 部长篇连载剧集', date: '待解锁', unlocked: false, hidden: false, art: 22 },
+      { id: 'b24', name: '私有云守护者', desc: '成功向个人 VPS 完成超过 100 次增量数据同步', date: '2026.12.17', unlocked: true, hidden: false, art: 23 },
+      // 6 个隐藏成就
+      { id: 'h01', name: '锈湖回响', desc: '在凌晨 03:33 恰好按下场记板开始一场放映', clue: '线索：在某个神秘的午夜三重数字时刻打板开拍', date: '2026.11.13', unlocked: true, hidden: true, art: 24 },
+      { id: 'h02', name: '白百合的馈赠', desc: '在首页连续滑动 35mm 胶卷超过 50 格并停留凝望', clue: '线索：反复拨动首页的 35mm 物理胶卷，静候花影摇曳', date: '待解锁', unlocked: false, hidden: true, art: 25 },
+      { id: 'h03', name: '默片幽灵', desc: '切换至「暗房默片」主题并完整看完一部上世纪黑白电影', clue: '线索：褪去所有色彩，在默片滤镜下重温旧世纪银幕', date: '待解锁', unlocked: false, hidden: true, art: 26 },
+      { id: 'h04', name: '跨年终场', desc: '观影记录横跨 12 月 31 日 23:59 至次年 1 月 1 日 00:01', clue: '线索：让一部作品陪伴你穿过旧岁与新年的零点钟声', date: '待解锁', unlocked: false, hidden: true, art: 27 },
+      { id: 'h05', name: '三刷狂热', desc: '将同一部心爱神作完整重温至第三遍', clue: '线索：对同一部作品倾注三次完整的银盐光阴', date: '2026.12.04', unlocked: true, hidden: true, art: 28 },
+      { id: 'h06', name: '暗房造物主', desc: '在设置中逐一鉴赏过全部 10 枚片名徽标并导出备份', clue: '线索：巡礼所有剧场徽标，并亲手封存一次本地档案', date: '待解锁', unlocked: false, hidden: true, art: 29 }
+    ];
+
+    const FRAME_STEP = 128;
+
+    const state = {
+      device: 'phone',
+      mode: 'dark',              // 默认开启夜间模式
+      tab: 'home',
+      theme: 'rusty',
+      printFilter: false,
+      manualClapper: false,
+      activeIdx: 0,
+      globalEmblem: null,
+      previewEmblem: 'starburst',
+      vpsHost: 'https://sync.reellog.myvps.io:8443',
+      vpsToken: 'rl_live_••••••••8f2a',
+      vpsVer: 1048,
+      syncing: false,
+      libCat: '全部',
+      libQuery: '',
+      statsPeriod: '月',
+      badgeFilter: 'all',        // all | unlocked | hidden
+      revealHidden: false,
+      sources: [
+        { name: 'TMDB / Bangumi 开源元数据', type: 'METADATA', ping: 34, on: true },
+        { name: 'Kazumi 开源直链规则库', type: 'RULE-JS', ping: 58, on: true },
+        { name: 'TVBox 社区 4K 聚合源', type: 'RULE-JSON', ping: 82, on: true },
+        { name: '个人 VPS WebDAV 影片库', type: 'WEBDAV', ping: 18, on: false }
+      ],
+      modules: { summary: true, chronicle: true, badges: true, timeline: true, moon: true, dial: true, records: true, split: true, deviceSplit: true },
+      logs: [
+        { id: 1, title: '葬送的芙莉莲', emblem: 'lunar', ep: 'EP.08', date: '今天', start: '21:14:05', end: '22:02:18', sec: 2893 },
+        { id: 2, title: '漫长的季节', emblem: 'chess', ep: 'EP.06', date: '昨天', start: '22:40:10', end: '23:42:18', sec: 3728 },
+        { id: 3, title: '攻壳机动队', emblem: 'eye', ep: 'EP.14', date: '12-15', start: '00:12:04', end: '01:05:30', sec: 3206 }
+      ],
+      tickets: [
+        { tag: 'ARCHIVE · A', title: '葬送的芙莉莲', date: '2026.12.16', dur: '11h 20m', rating: 5, quote: '勇者离去之后的漫长余生，像一卷缓慢显影的银盐底片，克制而温柔。', reel: 'REEL · A', theme: 'auto' },
+        { tag: 'ARCHIVE · B', title: '漫长的季节', date: '2026.12.11', dur: '6h 15m', rating: 5, quote: '打个响指吧，吹起小喇叭。那场秋天的雪，一直下到了观众心里。', reel: 'REEL · B', theme: 'ink' }
+      ],
+      drag: { down: false, startX: 0, baseTx: 0, curTx: 0, moved: false },
+      actionTimer: null,
+      player: { show: null, startStr: '', sec: 0, paused: false, speeds: ['1.0x', '1.5x', '2.0x'], spdIdx: 0, timer: null }
+    };
+
+    // ============================================================
+    // 3. 工具函数 & 视觉资产
+    // ============================================================
+    const pad2 = n => String(n).padStart(2, '0');
+    const nowHMS = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; };
+    const fmtHMS = s => `${pad2(Math.floor(s/3600))}:${pad2(Math.floor((s%3600)/60))}:${pad2(s%60)}`;
+    const fmtDur = s => { const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sc = s%60; return h > 0 ? `${h}h ${m}m` : (m > 0 ? `${m}m ${sc}s` : `${sc}s`); };
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-stack');
+      const el = document.createElement('div');
+      el.className = 'toast-card';
+      el.innerHTML = `<span style="color:var(--accent);">✦</span><span>${msg}</span>`;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2800);
+    }
+
+    function star4(size, color) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="display:inline-block;vertical-align:middle;"><path d="M12 1 L14.8 9.2 L23 12 L14.8 14.8 L12 23 L9.2 14.8 L1 12 L9.2 9.2 Z" fill="${color}"/></svg>`;
+    }
+
+    // 2:3 标准竖版电影海报版画矢量生成
+    function buildMoviePosterSvg(s) {
+      const map = {
+        frieren: `
+          <rect width="120" height="180" fill="#182C2E"/>
+          <circle cx="60" cy="66" r="34" stroke="#EAE5DA" stroke-width="0.9" stroke-dasharray="3 4" fill="none" opacity="0.6"/>
+          <circle cx="60" cy="66" r="24" fill="#EAE5DA"/>
+          <polygon points="0,134 38,104 68,126 100,98 120,120 120,180 0,180" fill="#111618"/>
+          <line x1="60" y1="90" x2="60" y2="146" stroke="#A82820" stroke-width="2.2"/>
+          <polygon points="60,114 66,144 54,144" fill="#EAE5DA"/>
+          <circle cx="60" cy="112" r="4" fill="#A82820"/>
+          <text x="60" y="160" text-anchor="middle" fill="#EAE5DA" font-family="Georgia, serif" font-size="11" font-weight="700">葬送的芙莉莲</text>
+          <text x="60" y="172" text-anchor="middle" fill="#A68C63" font-family="Courier New" font-size="7" letter-spacing="1.5">FRIEREN · 2023</text>
+        `,
+        ghost: `
+          <rect width="120" height="180" fill="#11191D"/>
+          <rect x="18" y="22" width="12" height="96" fill="#2E5254" opacity="0.5"/>
+          <rect x="38" y="14" width="14" height="104" fill="#2E5254" opacity="0.7"/>
+          <rect x="64" y="26" width="12" height="92" fill="#2E5254" opacity="0.55"/>
+          <rect x="86" y="18" width="14" height="100" fill="#2E5254" opacity="0.45"/>
+          <circle cx="60" cy="74" r="26" stroke="#EAE5DA" stroke-width="1.2" fill="#13191B"/>
+          <circle cx="60" cy="74" r="14" fill="#A82820" opacity="0.88"/>
+          <line x1="12" y1="74" x2="108" y2="74" stroke="#A82820" stroke-width="1"/>
+          <line x1="60" y1="26" x2="60" y2="122" stroke="#EAE5DA" stroke-width="0.7" stroke-dasharray="2 3"/>
+          <text x="60" y="158" text-anchor="middle" fill="#EAE5DA" font-family="Georgia, serif" font-size="11" font-weight="700">攻壳机动队</text>
+          <text x="60" y="170" text-anchor="middle" fill="#A68C63" font-family="Courier New" font-size="6.8" letter-spacing="1.2">GHOST IN SHELL</text>
+        `,
+        arcane: `
+          <rect width="120" height="180" fill="#161418"/>
+          <polygon points="0,0 120,0 0,145" fill="#A82820" opacity="0.86"/>
+          <polygon points="120,35 120,180 0,180" fill="#1A2E35"/>
+          <line x1="0" y1="145" x2="120" y2="35" stroke="#EAE5DA" stroke-width="2"/>
+          <circle cx="38" cy="52" r="18" stroke="#EAE5DA" stroke-width="1.2" fill="none"/>
+          <circle cx="82" cy="112" r="18" fill="#EAE5DA"/>
+          <circle cx="82" cy="112" r="7" fill="#A82820"/>
+          <text x="60" y="158" text-anchor="middle" fill="#EAE5DA" font-family="Georgia, serif" font-size="11" font-weight="700">双城之战</text>
+          <text x="60" y="170" text-anchor="middle" fill="#A68C63" font-family="Courier New" font-size="7" letter-spacing="1.6">ARCANE · 2024</text>
+        `,
+        season: `
+          <rect width="120" height="180" fill="#EAE5DA"/>
+          <rect x="0" y="108" width="120" height="72" fill="#13191B"/>
+          <circle cx="60" cy="64" r="28" fill="#A68C63" opacity="0.88"/>
+          <line x1="16" y1="108" x2="104" y2="108" stroke="#A82820" stroke-width="3"/>
+          <path d="M52 108 L56 54 L64 54 L68 108 Z" fill="#13191B"/>
+          <circle cx="60" cy="44" r="5" fill="#A82820"/>
+          <text x="60" y="156" text-anchor="middle" fill="#EAE5DA" font-family="Georgia, serif" font-size="11" font-weight="700">漫长的季节</text>
+          <text x="60" y="169" text-anchor="middle" fill="#A68C63" font-family="Courier New" font-size="6.8" letter-spacing="1.2">THE LONG SEASON</text>
+        `,
+        actress: `
+          <rect width="120" height="180" fill="#13191B"/>
+          <circle cx="60" cy="56" r="22" stroke="#EAE5DA" stroke-width="3" fill="none"/>
+          <circle cx="60" cy="56" r="10" fill="#A82820"/>
+          <rect x="57" y="78" width="6" height="52" fill="#EAE5DA"/>
+          <rect x="63" y="102" width="14" height="5" fill="#EAE5DA"/>
+          <rect x="63" y="114" width="10" height="5" fill="#EAE5DA"/>
+          <circle cx="60" cy="56" r="38" stroke="#A68C63" stroke-width="0.8" stroke-dasharray="3 4" fill="none"/>
+          <text x="60" y="158" text-anchor="middle" fill="#EAE5DA" font-family="Georgia, serif" font-size="11" font-weight="700">千年女优</text>
+          <text x="60" y="170" text-anchor="middle" fill="#A68C63" font-family="Courier New" font-size="6.8" letter-spacing="1.2">MILLENNIUM · 2001</text>
+        `,
+        mononoke: `
+          <rect width="120" height="180" fill="#A82820"/>
+          <rect x="0" y="128" width="120" height="52" fill="#13191B"/>
+          <rect x="26" y="24" width="68" height="86" stroke="#EAE5DA" stroke-width="1.5" fill="#13191B"/>
+          <polygon points="60,34 84,67 60,100 36,67" fill="#EAE5DA"/>
+          <circle cx="60" cy="67" r="11" fill="#A82820"/>
+          <circle cx="60" cy="67" r="4" fill="#13191B"/>
+          <text x="60" y="156" text-anchor="middle" fill="#EAE5DA" font-family="Georgia, serif" font-size="11" font-weight="700">怪化猫</text>
+          <text x="60" y="169" text-anchor="middle" fill="#A68C63" font-family="Courier New" font-size="7" letter-spacing="1.5">MONONOKE · 2007</text>
+        `
+      };
+      return `<div class="poster-art-wrap"><svg viewBox="0 0 120 180" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid slice">${map[s.posterType] || map.frieren}</svg></div>`;
+    }
+
+    function buildBadgeArtSvg(artIdx, isSealed = false) {
+      if (isSealed) {
+        return `<svg viewBox="0 0 120 120" style="width:100%;height:100%;display:block;">
+          <rect width="120" height="120" fill="#101517"/>
+          <rect x="8" y="8" width="104" height="104" stroke="#2E5254" stroke-width="0.9" stroke-dasharray="3 3" fill="none"/>
+          <circle cx="60" cy="60" r="32" stroke="#A68C63" stroke-width="0.9" stroke-dasharray="2 4" fill="none"/>
+          <circle cx="60" cy="60" r="18" fill="#A82820" opacity="0.88"/>
+          <text x="60" y="67" text-anchor="middle" fill="#EAE5DA" font-family="Georgia, serif" font-size="22" font-weight="700">?</text>
+          <path d="M60 16 L62 22 L68 24 L62 26 L60 32 L58 26 L52 24 L58 22 Z" fill="#A68C63" opacity="0.7"/>
+        </svg>`;
+      }
+      const arts = [
+        // 0. 初映留影 (胶片光束)
+        `<rect width="120" height="120" fill="#13191B"/><polygon points="18,108 60,18 102,108" fill="#EAE5DA" opacity="0.92"/><circle cx="60" cy="46" r="14" fill="#A82820"/><line x1="12" y1="86" x2="108" y2="86" stroke="#13191B" stroke-width="3"/><circle cx="60" cy="46" r="24" stroke="#13191B" stroke-width="0.9" stroke-dasharray="3 3" fill="none"/>`,
+        // 1. 午夜场常客 (残月斜切)
+        `<rect width="120" height="120" fill="#13191B"/><polygon points="0,84 120,56 120,120 0,120" fill="#EAE5DA"/><circle cx="60" cy="44" r="20" fill="#EAE5DA"/><circle cx="67" cy="39" r="16" fill="#13191B"/><circle cx="60" cy="44" r="29" stroke="#A68C63" stroke-width="0.9" stroke-dasharray="3 3" fill="none"/><path d="M60 72 L63 80 L71 83 L63 86 L60 94 L57 86 L49 83 L57 80 Z" fill="#A82820"/>`,
+        // 2. 马拉松选手 (镜像棋局)
+        `<rect width="120" height="120" fill="#EAE5DA"/><rect x="0" y="60" width="120" height="60" fill="#13191B"/><path d="M46 60 L52 28 L48 22 L72 22 L68 28 L74 60 Z" fill="#A82820"/><circle cx="60" cy="15" r="5" fill="#A82820"/><path d="M46 60 L52 92 L48 98 L72 98 L68 92 L74 60 Z" fill="#EAE5DA"/><circle cx="60" cy="105" r="5" fill="#EAE5DA"/>`,
+        // 3. 百部达成 (剧场秘钥)
+        `<rect width="120" height="120" fill="#13191B"/><circle cx="60" cy="40" r="18" stroke="#EAE5DA" stroke-width="3.5" fill="none"/><circle cx="60" cy="40" r="9" fill="#A82820"/><rect x="57" y="58" width="6" height="44" fill="#EAE5DA"/><rect x="63" y="80" width="12" height="4.5" fill="#EAE5DA"/><rect x="63" y="92" width="9" height="4.5" fill="#EAE5DA"/>`,
+        // 4. 胶片收藏家 (光圈之瞳)
+        `<rect width="120" height="120" fill="#2E5254"/><polygon points="0,0 120,0 120,66 0,90" fill="#13191B"/><path d="M18 58 Q60 26 102 58 Q60 90 18 58 Z" fill="#EAE5DA"/><circle cx="60" cy="58" r="13" fill="#A82820"/><circle cx="60" cy="58" r="5" fill="#13191B"/><line x1="60" y1="12" x2="60" y2="108" stroke="#EAE5DA" stroke-width="0.7" stroke-dasharray="3 3"/>`,
+        // 5. 暗房剧评人 (红门拱廊)
+        `<rect width="120" height="120" fill="#A82820"/><rect x="0" y="86" width="120" height="34" fill="#13191B"/><rect x="26" y="24" width="8" height="62" fill="#13191B"/><rect x="86" y="24" width="8" height="62" fill="#13191B"/><rect x="16" y="22" width="88" height="9" fill="#13191B"/><rect x="24" y="40" width="72" height="5" fill="#EAE5DA"/><circle cx="60" cy="64" r="12" stroke="#EAE5DA" stroke-width="1.2" stroke-dasharray="2 3" fill="none"/>`,
+        // 6. 双端追剧者 (双生六棱)
+        `<rect width="120" height="120" fill="#13191B"/><polygon points="60,14 96,35 96,77 60,98 24,77 24,35" fill="#2E5254" stroke="#EAE5DA" stroke-width="1.2"/><polygon points="60,28 82,41 82,67 60,80 38,67 38,41" fill="#A82820"/><circle cx="60" cy="54" r="8" fill="#EAE5DA"/>`,
+        // 7. 银盐守望者 (提灯星环)
+        `<rect width="120" height="120" fill="#13191B"/><line x1="60" y1="0" x2="60" y2="38" stroke="#EAE5DA" stroke-width="1.4"/><circle cx="60" cy="64" r="34" stroke="#EAE5DA" stroke-width="1.2" stroke-dasharray="2 5" fill="none"/><polygon points="60,38 74,64 60,90 46,64" fill="#A82820" stroke="#EAE5DA" stroke-width="1.4"/><circle cx="60" cy="64" r="5" fill="#EAE5DA"/>`,
+        // 8. 旧梦重温 (双环沙漏)
+        `<rect width="120" height="120" fill="#EAE5DA"/><path d="M28 20 H92 L60 60 L92 100 H28 L60 60 Z" fill="#13191B"/><polygon points="44,96 76,96 60,74" fill="#A82820"/><circle cx="60" cy="60" r="44" stroke="#2E5254" stroke-width="1" stroke-dasharray="3 3" fill="none"/>`,
+        // 9. 跨世纪旅人 (量角星盘)
+        `<rect width="120" height="120" fill="#13191B"/><path d="M16 96 A44 44 0 0 1 104 96 Z" fill="#2E5254"/><path d="M32 96 A28 28 0 0 1 88 96 Z" fill="#EAE5DA"/><line x1="60" y1="96" x2="88" y2="30" stroke="#A82820" stroke-width="2.5"/><circle cx="88" cy="30" r="5" fill="#A82820"/><line x1="10" y1="96" x2="110" y2="96" stroke="#EAE5DA" stroke-width="1.5"/>`,
+        // 10. 新番追光者 (朱红飞鸟)
+        `<rect width="120" height="120" fill="#EAE5DA"/><polygon points="0,0 120,0 0,120" fill="#13191B"/><path d="M22 56 Q46 32 60 56 Q78 28 98 48 Q74 64 60 88 Q44 64 22 56 Z" fill="#A82820"/><circle cx="86" cy="86" r="14" stroke="#13191B" stroke-width="1.2" stroke-dasharray="2 3" fill="none"/>`,
+        // 11. 快门捕手 (八瓣光圈)
+        `<rect width="120" height="120" fill="#13191B"/><circle cx="60" cy="60" r="42" stroke="#EAE5DA" stroke-width="1.5" fill="none"/><polygon points="60,22 76,44 98,60 76,76 60,98 44,76 22,60 44,44" fill="#2E5254"/><circle cx="60" cy="60" r="16" fill="#A82820"/><circle cx="60" cy="60" r="5" fill="#EAE5DA"/>`,
+        // 12. 星象观测员 (十二宫轮)
+        `<rect width="120" height="120" fill="#13191B"/><circle cx="60" cy="60" r="44" stroke="#A68C63" stroke-width="1" fill="none"/><circle cx="60" cy="60" r="24" stroke="#EAE5DA" stroke-width="1" stroke-dasharray="2 3" fill="none"/><line x1="60" y1="10" x2="60" y2="110" stroke="#EAE5DA" stroke-width="0.8"/><line x1="10" y1="60" x2="110" y2="60" stroke="#EAE5DA" stroke-width="0.8"/><circle cx="60" cy="60" r="9" fill="#A82820"/>`,
+        // 13. 倍速炼金术 (双箭斜切)
+        `<rect width="120" height="120" fill="#2E5254"/><polygon points="22,30 62,60 22,90" fill="#EAE5DA"/><polygon points="60,30 100,60 60,90" fill="#A82820"/><rect x="12" y="12" width="96" height="96" stroke="#13191B" stroke-width="2" fill="none"/>`,
+        // 14. 原速朝圣者 (钟摆静谧)
+        `<rect width="120" height="120" fill="#EAE5DA"/><rect x="14" y="14" width="92" height="92" fill="#13191B"/><line x1="60" y1="14" x2="60" y2="74" stroke="#A68C63" stroke-width="2"/><circle cx="60" cy="82" r="14" fill="#A82820"/><circle cx="60" cy="82" r="6" fill="#EAE5DA"/>`,
+        // 15. 剧场全勤生 (满月阵列)
+        `<rect width="120" height="120" fill="#13191B"/><circle cx="30" cy="36" r="10" fill="#EAE5DA"/><circle cx="60" cy="36" r="10" fill="#A82820"/><circle cx="90" cy="36" r="10" fill="#EAE5DA"/><circle cx="30" cy="80" r="10" fill="#2E5254"/><circle cx="60" cy="80" r="10" fill="#EAE5DA"/><circle cx="90" cy="80" r="10" fill="#A82820"/><line x1="16" y1="58" x2="104" y2="58" stroke="#A68C63" stroke-width="1"/>`,
+        // 16. 严苛评委 (天平之刃)
+        `<rect width="120" height="120" fill="#EAE5DA"/><line x1="60" y1="22" x2="60" y2="98" stroke="#13191B" stroke-width="3"/><line x1="22" y1="42" x2="98" y2="42" stroke="#13191B" stroke-width="2"/><polygon points="22,42 12,72 32,72" fill="#2E5254"/><polygon points="98,42 88,72 108,72" fill="#A82820"/><circle cx="60" cy="22" r="5" fill="#A82820"/>`,
+        // 17. 五星礼赞 (巨型星芒)
+        `<rect width="120" height="120" fill="#13191B"/><path d="M60 10 L71 49 L110 60 L71 71 L60 110 L49 71 L10 60 L49 49 Z" fill="#A82820"/><path d="M60 30 L65 55 L90 60 L65 65 L60 90 L55 65 L30 60 L55 55 Z" fill="#EAE5DA"/>`,
+        // 18. 跨区漫游者 (四象矩阵)
+        `<rect width="120" height="120" fill="#13191B"/><rect x="16" y="16" width="40" height="40" fill="#EAE5DA"/><rect x="64" y="16" width="40" height="40" fill="#A82820"/><rect x="16" y="64" width="40" height="40" fill="#2E5254"/><rect x="64" y="64" width="40" height="40" stroke="#EAE5DA" stroke-width="2" fill="none"/><circle cx="84" cy="84" r="8" fill="#A68C63"/>`,
+        // 19. 千小时殿堂 (皇冠尖塔)
+        `<rect width="120" height="120" fill="#13191B"/><polygon points="20,92 32,38 60,64 88,38 100,92" fill="#A68C63"/><rect x="20" y="96" width="80" height="8" fill="#EAE5DA"/><circle cx="60" cy="26" r="7" fill="#A82820"/>`,
+        // 20. 周末放映厅 (幕布拉开)
+        `<rect width="120" height="120" fill="#EAE5DA"/><path d="M0 0 H54 Q34 60 0 104 Z" fill="#A82820"/><path d="M120 0 H66 Q86 60 120 104 Z" fill="#A82820"/><circle cx="60" cy="64" r="18" fill="#13191B"/><circle cx="60" cy="64" r="6" fill="#EAE5DA"/>`,
+        // 21. 场记大师 (斜纹打板)
+        `<rect width="120" height="120" fill="#13191B"/><rect x="20" y="42" width="80" height="58" fill="#EAE5DA"/><polygon points="20,24 100,14 100,34 20,44" fill="#A82820"/><line x1="36" y1="22" x2="48" y2="41" stroke="#13191B" stroke-width="6"/><line x1="66" y1="18" x2="78" y2="37" stroke="#13191B" stroke-width="6"/><rect x="30" y="64" width="60" height="4" fill="#13191B"/>`,
+        // 22. 完结撒花 (白羽天鹅)
+        `<rect width="120" height="120" fill="#13191B"/><path d="M24 88 C 24 44, 54 24, 96 22 C 80 42, 74 56, 92 64 C 66 68, 54 78, 72 88 Z" fill="#EAE5DA"/><circle cx="88" cy="28" r="4" fill="#A82820"/><line x1="16" y1="98" x2="104" y2="98" stroke="#2E5254" stroke-width="3"/>`,
+        // 23. 私有云守护者 (信号灯塔)
+        `<rect width="120" height="120" fill="#2E5254"/><polygon points="48,104 54,38 66,38 72,104" fill="#EAE5DA"/><rect x="50" y="28" width="20" height="10" fill="#A82820"/><circle cx="60" cy="33" r="24" stroke="#EAE5DA" stroke-width="1" stroke-dasharray="3 3" fill="none"/><circle cx="60" cy="33" r="38" stroke="#13191B" stroke-width="1" stroke-dasharray="2 4" fill="none"/>`,
+        // 24. [隐藏] 锈湖回响 (黑鸟与镜湖)
+        `<rect width="120" height="120" fill="#A82820"/><rect x="0" y="64" width="120" height="56" fill="#13191B"/><circle cx="60" cy="64" r="32" fill="#EAE5DA"/><circle cx="60" cy="64" r="14" fill="#13191B"/><path d="M60 18 L64 30 L76 34 L64 38 L60 50 L56 38 L44 34 L56 30 Z" fill="#13191B"/>`,
+        // 25. [隐藏] 白百合的馈赠 (纯白花冠)
+        `<rect width="120" height="120" fill="#13191B"/><circle cx="60" cy="60" r="42" stroke="#A68C63" stroke-width="0.9" stroke-dasharray="3 3" fill="none"/><path d="M60 20 C 74 42, 74 78, 60 100 C 46 78, 46 42, 60 20 Z" fill="#EAE5DA"/><path d="M20 60 C 42 46, 78 46, 100 60 C 78 74, 42 74, 20 60 Z" fill="#EAE5DA"/><circle cx="60" cy="60" r="8" fill="#A82820"/>`,
+        // 26. [隐藏] 默片幽灵 (黑白对角面具)
+        `<rect width="120" height="120" fill="#121212"/><polygon points="0,0 120,0 0,120" fill="#EAE5DA"/><circle cx="42" cy="44" r="10" fill="#121212"/><circle cx="78" cy="76" r="10" fill="#EAE5DA"/><line x1="16" y1="104" x2="104" y2="16" stroke="#A82820" stroke-width="2.5"/>`,
+        // 27. [隐藏] 跨年终场 (零点双月)
+        `<rect width="120" height="120" fill="#13191B"/><circle cx="46" cy="60" r="24" fill="#EAE5DA"/><circle cx="74" cy="60" r="24" fill="#A82820" opacity="0.85"/><line x1="60" y1="12" x2="60" y2="108" stroke="#EAE5DA" stroke-width="1" stroke-dasharray="2 3"/>`,
+        // 28. [隐藏] 三刷狂热 (三重同心眼)
+        `<rect width="120" height="120" fill="#EAE5DA"/><circle cx="60" cy="60" r="44" fill="#13191B"/><circle cx="60" cy="60" r="30" fill="#2E5254"/><circle cx="60" cy="60" r="18" fill="#A82820"/><circle cx="60" cy="60" r="7" fill="#EAE5DA"/>`,
+        // 29. [隐藏] 暗房造物主 (黄金罗盘)
+        `<rect width="120" height="120" fill="#13191B"/><polygon points="60,12 108,60 60,108 12,60" stroke="#A68C63" stroke-width="1.6" fill="none"/><polygon points="60,26 94,60 60,94 26,60" fill="#2E5254"/><circle cx="60" cy="60" r="14" fill="#EAE5DA"/><circle cx="60" cy="60" r="6" fill="#A82820"/>`
+      ];
+      return `<svg viewBox="0 0 120 120" style="width:100%;height:100%;display:block;">${arts[artIdx % arts.length]}</svg>`;
+    }
+
+    function buildForegroundLilySvg() {
+      return `
+        <svg viewBox="0 0 320 220" style="width:100%;height:100%;overflow:visible;" fill="none">
+          <circle cx="144" cy="94" r="82" stroke="var(--text)" stroke-width="0.8" stroke-dasharray="3 5" opacity="0.45"/>
+          <circle cx="144" cy="94" r="56" stroke="var(--bronze)" stroke-width="0.8" opacity="0.55"/>
+          <line x1="20" y1="54" x2="230" y2="54" stroke="var(--text)" stroke-width="0.7" opacity="0.35"/>
+          <text x="26" y="48" fill="var(--bronze)" font-family="Courier New, monospace" font-size="8" font-weight="700">30° / 45° · FLORA ✦</text>
+          <circle cx="222" cy="64" r="4.8" fill="var(--text)"/>
+          <path d="M238 59.2 A4.8 4.8 0 1 0 238 68.8 A3.2 4.8 0 1 1 238 59.2 Z" fill="var(--text)"/>
+          <circle cx="254" cy="64" r="4.8" stroke="var(--text)" stroke-width="1" fill="none"/>
+          <path d="M16 40 C 70 62, 110 82, 144 106 C 174 128, 206 154, 232 168" stroke="var(--sub)" stroke-width="3.6" stroke-linecap="square"/>
+          <path d="M46 54 C 30 86, 54 114, 90 120 C 72 98, 64 76, 62 58 Z" fill="var(--sub)" stroke="var(--lily-stroke)" stroke-width="1.2"/>
+          <path d="M96 74 C 124 46, 162 44, 190 56 C 158 58, 128 68, 108 82 Z" fill="var(--sub)" stroke="var(--lily-stroke)" stroke-width="1.2"/>
+          <path d="M160 122 C 148 156, 158 188, 178 202 C 176 174, 174 148, 172 130 Z" fill="var(--sub)" stroke="var(--lily-stroke)" stroke-width="1.2"/>
+          <g transform="translate(144, 102) rotate(10)">
+            <path d="M0 0 C -32 -14, -48 -42, -40 -64 C -14 -56, -2 -32, 0 0 Z" fill="var(--lily-petal-mid)" stroke="var(--lily-stroke)" stroke-width="var(--lily-stroke-w)"/>
+            <path d="M0 0 C 16 -32, 42 -52, 62 -46 C 52 -20, 28 -4, 0 0 Z" fill="var(--lily-petal-mid)" stroke="var(--lily-stroke)" stroke-width="var(--lily-stroke-w)"/>
+            <path d="M0 0 C -12 30, -34 52, -54 46 C -44 22, -22 6, 0 0 Z" fill="var(--lily-petal-mid)" stroke="var(--lily-stroke)" stroke-width="var(--lily-stroke-w)"/>
+            <path d="M0 0 C -12 -38, 6 -66, 24 -72 C 30 -44, 18 -18, 0 0 Z" fill="var(--lily-petal-light)" stroke="var(--lily-stroke)" stroke-width="var(--lily-stroke-w)"/>
+            <path d="M0 0 C 34 -10, 62 4, 68 24 C 42 28, 18 18, 0 0 Z" fill="var(--lily-petal-light)" stroke="var(--lily-stroke)" stroke-width="var(--lily-stroke-w)"/>
+            <path d="M0 0 C 16 32, 10 66, -8 82 C -18 56, -12 24, 0 0 Z" fill="var(--lily-petal-light)" stroke="var(--lily-stroke)" stroke-width="var(--lily-stroke-w)"/>
+            <path d="M0 0 C -34 6, -62 -6, -68 -26 C -44 -28, -22 -14, 0 0 Z" fill="var(--lily-petal-light)" stroke="var(--lily-stroke)" stroke-width="var(--lily-stroke-w)"/>
+            <circle cx="0" cy="0" r="6.5" fill="var(--sub)"/>
+            <path d="M0 0 L28 -22 M0 0 L38 -2 M0 0 L24 26 M0 0 L-24 -18" stroke="var(--lily-stroke)" stroke-width="1.3"/>
+            <rect x="26" y="-25" width="8" height="3.8" transform="rotate(-24 26 -25)" fill="var(--accent)"/>
+            <rect x="36" y="-4" width="8" height="3.8" transform="rotate(8 36 -4)" fill="var(--accent)"/>
+            <rect x="22" y="24" width="8" height="3.8" transform="rotate(44 22 24)" fill="var(--accent)"/>
+            <rect x="-28" y="-20" width="8" height="3.8" transform="rotate(24 -28 -20)" fill="var(--accent)"/>
+          </g>
+          <path d="M54 134 L58 142 L66 146 L58 150 L54 158 L50 150 L42 146 L50 142 Z" fill="var(--accent)"/>
+          <path d="M244 102 L247 109 L254 112 L247 115 L244 122 L241 115 L234 112 L241 109 Z" fill="var(--accent)"/>
+        </svg>
+      `;
+    }
+
+    // ============================================================
+    // 4. 5 枚定制版画矢量导航图标 & 视图/模式切换
+    // ============================================================
+    const NAV_ICONS = [
+      { id: 'home', title: '首页', svg: `<svg class="nav-svg" viewBox="0 0 28 28" fill="none"><g transform="rotate(-12 14 14)"><rect x="3" y="7" width="22" height="14" stroke="currentColor" stroke-width="1.6"/><line x1="7" y1="7" x2="7" y2="21" stroke="currentColor" stroke-width="1.2"/><line x1="21" y1="7" x2="21" y2="21" stroke="currentColor" stroke-width="1.2"/></g><path d="M14 8.5 L15.4 12.6 L19.5 14 L15.4 15.4 L14 19.5 L12.6 15.4 L8.5 14 L12.6 12.6 Z" fill="currentColor"/></svg>` },
+      { id: 'library', title: '影库', svg: `<svg class="nav-svg" viewBox="0 0 28 28" fill="none"><rect x="4" y="4" width="8.5" height="9" stroke="currentColor" stroke-width="1.6"/><rect x="15.5" y="4" width="8.5" height="9" fill="currentColor"/><rect x="4" y="16" width="8.5" height="8" fill="currentColor" opacity="0.35" stroke="currentColor" stroke-width="1.6"/><rect x="15.5" y="16" width="8.5" height="8" stroke="currentColor" stroke-width="1.6"/></svg>` },
+      { id: 'stats', title: '统计', svg: `<svg class="nav-svg" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="9.5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="14" cy="14" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M14 9.5 A4.5 4.5 0 0 1 14 18.5 Z" fill="currentColor"/><line x1="14" y1="2" x2="14" y2="5" stroke="currentColor" stroke-width="1.6"/><line x1="14" y1="23" x2="14" y2="26" stroke="currentColor" stroke-width="1.6"/></svg>` },
+      { id: 'reviews', title: '影评', svg: `<svg class="nav-svg" viewBox="0 0 28 28" fill="none"><path d="M3.5 8 H24.5 V11.5 A2.5 2.5 0 0 0 24.5 16.5 V20 H3.5 V16.5 A2.5 2.5 0 0 0 3.5 11.5 Z" stroke="currentColor" stroke-width="1.6"/><line x1="17.5" y1="8.5" x2="17.5" y2="19.5" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 2"/><circle cx="10.5" cy="14" r="2.2" fill="currentColor"/></svg>` },
+      { id: 'settings', title: '设置', svg: `<svg class="nav-svg" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="5" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="14" r="1.8" fill="currentColor"/><path d="M14 3 V6.5 M14 21.5 V25 M3 14 H6.5 M21.5 14 H25 M6.2 6.2 L8.7 8.7 M19.3 19.3 L21.8 21.8 M21.8 6.2 L19.3 8.7 M8.7 19.3 L6.2 21.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>` }
+    ];
+
+    function setDevice(mode) {
+      state.device = mode;
+      const frame = document.getElementById('device-frame');
+      frame.classList.toggle('mode-phone', mode === 'phone');
+      frame.classList.toggle('mode-ipad', mode === 'ipad');
+      document.getElementById('btn-phone').classList.toggle('active', mode === 'phone');
+      document.getElementById('btn-ipad').classList.toggle('active', mode === 'ipad');
+      render();
+      if (state.tab === 'home') setTimeout(() => snapFilm(state.activeIdx, false), 60);
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      document.body.setAttribute('data-mode', mode);
+      document.getElementById('btn-dark').classList.toggle('active', mode === 'dark');
+      document.getElementById('btn-light').classList.toggle('active', mode === 'light');
+      showToast(mode === 'dark' ? '已切换至夜间暗房模式' : '已切换至日间骨白纸面模式');
+      render();
+    }
+
+    function setTheme(themeId) {
+      state.theme = themeId;
+      document.body.setAttribute('data-theme', themeId);
+      const map = { rusty: '锈湖朱墨', cobalt: '先锋钴蓝', silent: '暗房默片' };
+      showToast(`已切换外观主题 · ${map[themeId]}`);
+      render();
+    }
+
+    function togglePrintFilter() {
+      state.printFilter = !state.printFilter;
+      document.body.classList.toggle('print-filter-on', state.printFilter);
+      showToast(state.printFilter ? '已开启真实封面版画双色滤镜' : '已关闭封面版画滤镜');
+      render();
+    }
+
+    function switchTab(id) {
+      state.tab = id;
+      render();
+    }
+
+    function renderNav() {
+      const html = NAV_ICONS.map(t => `
+        <button class="nav-icon-btn ${t.id === state.tab ? 'active' : ''}" onclick="switchTab('${t.id}')" aria-label="${t.title}" title="${t.title}">
+          <span class="nav-aura"></span>
+          ${t.svg}
+          <span class="nav-diamond"></span>
+        </button>
+      `).join('');
+      document.getElementById('phone-nav').innerHTML = html;
+      document.getElementById('rail-nav').innerHTML = html;
+    }
+
+    // ============================================================
+    // 5. 页面渲染路由
+    // ============================================================
+    function render() {
+      renderNav();
+      const vp = document.getElementById('viewport');
+      if (state.tab === 'home') {
+        vp.innerHTML = renderHome();
+        initFilmDrag();
+      } else if (state.tab === 'library') {
+        vp.innerHTML = renderLibrary();
+      } else if (state.tab === 'stats') {
+        vp.innerHTML = renderStats();
+      } else if (state.tab === 'reviews') {
+        vp.innerHTML = renderReviews();
+      } else if (state.tab === 'settings') {
+        vp.innerHTML = renderSettings();
+      }
+      vp.scrollTop = 0;
+    }
+
+    // --- 5.1 首页 ---
+    function renderHome() {
+      const cur = SHOWS[state.activeIdx];
+      return `
+        <div class="home-stage">
+          <div id="home-tint" class="home-ambient-tint" style="background:${cur.tint};"></div>
+          <div class="home-lower-split"></div>
+          <div id="lily-fg" class="lily-foreground">${buildForegroundLilySvg()}</div>
+
+          <div class="home-upper-meta">
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+              <span class="index-box theme-border">REEL · 35MM</span>
+              <span style="font-family:var(--font-mono);font-size:9px;color:var(--bronze);letter-spacing:0.14em;">${state.mode === 'dark' ? 'NIGHT ROOM' : 'DAY PRINT'}</span>
+              <span>${star4(11, 'var(--accent)')}</span>
+            </div>
+          </div>
+
+          <div id="film-zone" class="film-zone">
+            <button class="film-nav-arrow left" onclick="event.stopPropagation(); snapFilm(state.activeIdx - 1, true)">‹</button>
+            <button class="film-nav-arrow right" onclick="event.stopPropagation(); snapFilm(state.activeIdx + 1, true)">›</button>
+            <div class="film-ribbon">
+              <div id="film-track" class="film-track">
+                <div class="sprocket-strip"></div>
+                <div class="film-row">
+                  ${SHOWS.map((s, i) => `
+                    <div class="film-cell ${i === state.activeIdx ? 'active' : ''}" onclick="onFilmClick(${i})">
+                      <div class="film-meta-line"><span>KODAK 5219</span><span>✦ · ✦</span></div>
+                      <div class="film-poster-frame">
+                        ${buildMoviePosterSvg(s)}
+                        <div class="target-crosshair">
+                          <svg viewBox="0 0 100 150" style="width:100%;height:100%;">
+                            <path d="M0 16 V0 H16 M84 0 H100 V16 M100 134 V150 H84 M16 150 H0 V134" stroke="var(--accent)" stroke-width="2.5" fill="none"/>
+                          </svg>
+                        </div>
+                      </div>
+                      <div class="film-meta-line"><span>◆ ${s.cat}</span><span>${s.ep}</span></div>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="sprocket-strip"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="home-lower-stage">
+            <div class="industrial-ruler-bar">
+              <span>${star4(9, 'var(--accent)')}</span>
+              <span>30°</span>
+              <div class="ruler-ticks"></div>
+              <span>45° · PROGRAM</span>
+              <span>60°</span>
+            </div>
+
+            <div class="program-grid">
+              <div class="program-hero">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span id="home-ep" class="index-box accent">${cur.ep}</span>
+                  <span id="home-cat-stamp" class="index-box theme-border">${cur.year} · ${cur.cat}</span>
+                  <span id="home-ep-title" style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">${cur.epTitle}</span>
+                </div>
+
+                <div class="title-with-emblem">
+                  <span id="home-emblem">${getEmblemSvg(cur.emblem, 20, 'var(--accent)')}</span>
+                  <h1 id="home-title" class="home-title">${cur.title}</h1>
+                </div>
+
+                <div class="vernier-wrap">
+                  <div class="vernier-track">
+                    <div id="home-bar" class="vernier-fill" style="width:${cur.pct}%"></div>
+                    <div id="home-needle" class="vernier-needle" style="left:${cur.pct}%"></div>
+                  </div>
+                  <span id="home-pct" class="tabular" style="font-family:var(--font-mono);font-size:11px;font-weight:700;">${cur.pct}%</span>
+                </div>
+
+                <button class="action-stamp-btn" onclick="launchAction(SHOWS[state.activeIdx].id)">
+                  <div class="action-stamp-stripe"></div>
+                  <div class="action-stamp-label">
+                    <span>${star4(11, '#EAE5DA')}</span>
+                    <span>ACTION · 继续播放</span>
+                  </div>
+                </button>
+              </div>
+
+              <div class="theater-schedule">
+                <div class="schedule-head">
+                  <span>PLAYBILL · 剧院待看剧目</span>
+                  <button onclick="switchTab('library')" style="color:var(--accent);font-weight:700;">全部影库 →</button>
+                </div>
+
+                ${PLAYBILL.map(p => `
+                  <button class="schedule-row" onclick="launchAction('${p.id}')">
+                    <div style="display:flex;align-items:center;gap:9px;">
+                      <span>${getEmblemSvg(p.emblem, 16, 'var(--accent)')}</span>
+                      <span style="font-family:var(--font-serif);font-size:14px;font-weight:700;">${p.title}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);">${p.tag}</span>
+                      <span style="font-family:var(--font-mono);font-size:10px;color:var(--accent);font-weight:700;">▶</span>
+                    </div>
+                  </button>
+                `).join('')}
+
+                <svg class="lantern-corner" viewBox="0 0 80 80" fill="none">
+                  <circle cx="56" cy="56" r="32" stroke="var(--text)" stroke-width="0.9" stroke-dasharray="3 4"/>
+                  <circle cx="56" cy="56" r="18" stroke="var(--accent)" stroke-width="1" stroke-dasharray="1.5 4"/>
+                  <path d="M56 46 L60 56 L56 66 L52 56 Z" stroke="var(--text)" stroke-width="1.2"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getFilmTargetX(idx) {
+      const zone = document.getElementById('film-zone');
+      const w = zone ? zone.clientWidth : 390;
+      const ribbonW = w * 1.56;
+      const center = 420 + idx * FRAME_STEP + 57;
+      return (ribbonW / 2) - center;
+    }
+
+    function applyFilmTx(tx, snap) {
+      const track = document.getElementById('film-track');
+      const lily = document.getElementById('lily-fg');
+      if (!track) return;
+      track.classList.toggle('snap', snap);
+      if (lily) lily.classList.toggle('snap', snap);
+      track.style.transform = `translate3d(${tx}px, 0, 0)`;
+      if (lily) {
+        const diff = tx - getFilmTargetX(state.activeIdx);
+        const px = Math.max(-20, Math.min(20, diff * 0.06));
+        const rot = Math.max(-4, Math.min(4, diff * 0.014));
+        lily.style.transform = `translate3d(${px}px, 0, 0) rotate(${rot}deg)`;
+      }
+    }
+
+    function snapFilm(idx, animate = true) {
+      const next = Math.max(0, Math.min(SHOWS.length - 1, idx));
+      state.activeIdx = next;
+      const tx = getFilmTargetX(next);
+      state.drag.curTx = tx;
+      state.drag.baseTx = tx;
+      applyFilmTx(tx, animate);
+
+      const cur = SHOWS[next];
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('home-ep', cur.ep);
+      setTxt('home-cat-stamp', `${cur.year} · ${cur.cat}`);
+      setTxt('home-ep-title', cur.epTitle);
+      setTxt('home-title', cur.title);
+      setTxt('home-pct', `${cur.pct}%`);
+      const tint = document.getElementById('home-tint');
+      if (tint) tint.style.background = cur.tint;
+      const emb = document.getElementById('home-emblem');
+      if (emb) emb.innerHTML = getEmblemSvg(cur.emblem, 20, 'var(--accent)');
+      const bar = document.getElementById('home-bar');
+      const needle = document.getElementById('home-needle');
+      if (bar) bar.style.width = `${cur.pct}%`;
+      if (needle) needle.style.left = `${cur.pct}%`;
+      document.querySelectorAll('.film-cell').forEach((el, i) => el.classList.toggle('active', i === next));
+    }
+
+    function onFilmClick(idx) {
+      if (state.drag.moved) return;
+      if (idx === state.activeIdx) launchAction(SHOWS[idx].id);
+      else snapFilm(idx, true);
+    }
+
+    function initFilmDrag() {
+      const zone = document.getElementById('film-zone');
+      if (!zone) return;
+      snapFilm(state.activeIdx, false);
+
+      zone.onpointerdown = (e) => {
+        if (e.target.closest('.film-nav-arrow')) return;
+        state.drag.down = true;
+        state.drag.startX = e.clientX;
+        state.drag.baseTx = state.drag.curTx;
+        state.drag.moved = false;
+        zone.setPointerCapture(e.pointerId);
+      };
+      zone.onpointermove = (e) => {
+        if (!state.drag.down) return;
+        const dx = e.clientX - state.drag.startX;
+        if (Math.abs(dx) > 6) state.drag.moved = true;
+        state.drag.curTx = state.drag.baseTx + dx * 1.05;
+        applyFilmTx(state.drag.curTx, false);
+      };
+      const endDrag = () => {
+        if (!state.drag.down) return;
+        state.drag.down = false;
+        const delta = state.drag.curTx - state.drag.baseTx;
+        let next = state.activeIdx;
+        if (delta < -35) next += 1;
+        else if (delta > 35) next -= 1;
+        snapFilm(next, true);
+      };
+      zone.onpointerup = endDrag;
+      zone.onpointercancel = endDrag;
+      zone.onwheel = (e) => {
+        e.preventDefault();
+        if (Math.abs(e.deltaY) > 10 || Math.abs(e.deltaX) > 10) {
+          snapFilm(state.activeIdx + ((e.deltaY + e.deltaX) > 0 ? 1 : -1), true);
+        }
+      };
+    }
+
+    // --- 5.2 影库 (含本周追更日历、猜你喜欢、2:3 海报网格) ---
+    function renderLibrary() {
+      const cats = ['全部', '日漫', '美漫', '国产剧', '电影'];
+      const list = SHOWS.filter(s => {
+        const okCat = state.libCat === '全部' || s.cat === state.libCat;
+        const okQ = !state.libQuery || s.title.includes(state.libQuery) || s.cat.includes(state.libQuery);
+        return okCat && okQ;
+      });
+      const activeSrcCount = state.sources.filter(s => s.on).length;
+
+      return `
+        <div class="archive-page">
+          <div class="page-header">
+            <div>
+              <div class="page-kicker">ARCHIVE · 私人影库</div>
+              <h1 class="page-h1">馆藏剧目</h1>
+            </div>
+            <span class="index-box theme-border">✦ ${list.length} 部</span>
+          </div>
+
+          <div class="wire-toolbar">
+            <div class="wire-search">
+              <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent);">⌕</span>
+              <input type="text" value="${state.libQuery}" oninput="state.libQuery=this.value; render();" placeholder="检索片名或分区..." />
+            </div>
+            <button class="wire-btn" onclick="switchTab('settings')">源·${activeSrcCount}</button>
+            <button class="wire-btn accent" onclick="openManualModal()">+ 补录</button>
+          </div>
+
+          <!-- 本周追更日历条 -->
+          <div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--bronze);letter-spacing:0.12em;margin-bottom:6px;">WEEKLY AIRING · 本周追更日历</div>
+            <div class="airing-strip no-scrollbar">
+              ${AIRING_WEEK.map(a => `
+                <button class="airing-pill" onclick="launchAction('${a.id}')">
+                  <span style="padding:2px 5px;background:var(--accent);color:#EAE5DA;font-family:var(--font-mono);font-size:9px;font-weight:700;">${a.day}</span>
+                  <div>
+                    <div style="font-family:var(--font-serif);font-size:12px;font-weight:700;">${a.title}</div>
+                    <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);">${a.ep}</div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="filter-strip no-scrollbar">
+            ${cats.map(c => `<button class="filter-tab ${state.libCat === c ? 'active' : ''}" onclick="state.libCat='${c}'; render();">${c}</button>`).join('')}
+          </div>
+
+          <!-- 猜你喜欢极简推荐条 -->
+          <div style="padding:10px 12px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+              <div style="font-family:var(--font-mono);font-size:9px;color:var(--accent);letter-spacing:0.12em;">✦ FOR YOU · 基于你的高时长记录推荐</div>
+              <div style="font-family:var(--font-serif);font-size:13px;font-weight:700;margin-top:2px;">千年女优 · 今敏银盐梦境</div>
+            </div>
+            <button onclick="launchAction('actress')" style="padding:5px 10px;border:1px solid var(--accent);color:var(--accent);font-family:var(--font-mono);font-size:10px;font-weight:700;flex-shrink:0;">放映 ▶</button>
+          </div>
+
+          <div class="poster-grid">
+            ${list.map(s => `
+              <div class="poster-item" onclick="launchAction('${s.id}')">
+                <div class="poster-box">
+                  <span class="poster-status">${s.status}</span>
+                  ${buildMoviePosterSvg(s)}
+                </div>
+                <div style="margin-top:8px;">
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    ${getEmblemSvg(s.emblem, 14, 'var(--accent)')}
+                    <span style="font-family:var(--font-serif);font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.title}</span>
+                  </div>
+                  <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:2px;">${s.cat} · ${s.ep}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // --- 5.3 统计 ---
+    function buildMoonSvg(level) {
+      if (level === 0) return `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" stroke="var(--text)" stroke-width="1" fill="none" opacity="0.28"/></svg>`;
+      if (level === 1) return `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" stroke="var(--text)" stroke-width="1" fill="none"/><path d="M10 3 A7 7 0 0 1 10 17 A4 7 0 0 0 10 3 Z" fill="var(--text)"/></svg>`;
+      if (level === 2) return `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" stroke="var(--text)" stroke-width="1" fill="none"/><path d="M10 3 A7 7 0 0 1 10 17 Z" fill="var(--text)"/></svg>`;
+      if (level === 3) return `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="var(--text)"/></svg>`;
+      return `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="var(--accent)"/><circle cx="10" cy="10" r="9" stroke="var(--accent)" stroke-width="0.7" stroke-dasharray="2 2" fill="none"/></svg>`;
+    }
+
+    function buildDialSvg() {
+      const hours = [65, 40, 20, 10, 8, 5, 10, 18, 25, 30, 35, 45, 58, 40, 30, 25, 32, 48, 62, 78, 92, 98, 88, 74];
+      const spikes = hours.map((v, i) => {
+        const ang = (i * 15 - 90) * Math.PI / 180;
+        const r1 = 36, r2 = 36 + (v / 100) * 32;
+        const x1 = 90 + Math.cos(ang) * r1, y1 = 90 + Math.sin(ang) * r1;
+        const x2 = 90 + Math.cos(ang) * r2, y2 = 90 + Math.sin(ang) * r2;
+        const col = v >= 75 ? 'var(--accent)' : '#EAE5DA';
+        return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${v >= 75 ? 2.4 : 1.3}"/>`;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 180 180" style="width:170px;height:170px;display:block;margin:0 auto;">
+          <circle cx="90" cy="90" r="74" stroke="var(--bronze)" stroke-width="0.8" stroke-dasharray="3 3" fill="none"/>
+          <circle cx="90" cy="90" r="36" stroke="#EAE5DA" stroke-width="1" fill="none"/>
+          <line x1="90" y1="12" x2="90" y2="168" stroke="#EAE5DA" stroke-width="0.4" opacity="0.35"/>
+          <line x1="12" y1="90" x2="168" y2="90" stroke="#EAE5DA" stroke-width="0.4" opacity="0.35"/>
+          ${spikes}
+          <text x="90" y="10" text-anchor="middle" fill="#EAE5DA" font-family="Courier New" font-size="8">00H·0°</text>
+          <text x="172" y="93" text-anchor="end" fill="#EAE5DA" font-family="Courier New" font-size="8">06H</text>
+          <text x="90" y="177" text-anchor="middle" fill="#EAE5DA" font-family="Courier New" font-size="8">12H·180°</text>
+          <text x="8" y="93" text-anchor="start" fill="var(--accent)" font-family="Courier New" font-size="8">18H</text>
+          <text x="90" y="93" text-anchor="middle" fill="var(--bronze)" font-family="Courier New" font-size="9">24H DIAL</text>
+        </svg>
+      `;
+    }
+
+    function renderStats() {
+      const periods = ['日', '月', '年', '全部'];
+      const dataMap = {
+        '日': { hrs: '2.4h', eps: '3 集', streak: '14 天' },
+        '月': { hrs: '48.6h', eps: '52 集', streak: '14 天' },
+        '年': { hrs: '412h', eps: '438 集', streak: '29 天' },
+        '全部': { hrs: '1,284h', eps: '1,390 集', streak: '29 天' }
+      }[state.statsPeriod];
+
+      const moonLevels = [1,2,0,3,4,2,1, 0,1,3,4,2,1,0, 2,3,4,4,2,1,0, 1,2,3,1,4,3,2];
+
+      return `
+        <div class="archive-page">
+          <div class="page-header">
+            <div class="seg-bar">
+              ${periods.map(p => `<button class="seg-item ${state.statsPeriod === p ? 'active' : ''}" onclick="state.statsPeriod='${p}'; render();">${p}</button>`).join('')}
+            </div>
+            <button class="wire-btn" style="border:1.5px solid var(--border-strong);" onclick="openModuleModal()">板块管理</button>
+          </div>
+
+          <div class="ledger-grid">
+            ${state.modules.summary ? `
+              <div class="ledger-card">
+                <div class="ledger-head"><span>ARCHIVAL LEDGER · 总览档案</span><span style="color:var(--accent);">VPS v.${state.vpsVer}</span></div>
+                <div class="summary-cells">
+                  <div class="summary-cell"><div style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);">总时长</div><div class="tabular" style="font-family:var(--font-serif);font-size:20px;font-weight:700;margin-top:4px;">${dataMap.hrs}</div></div>
+                  <div class="summary-cell"><div style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);">已看集数</div><div class="tabular" style="font-family:var(--font-serif);font-size:20px;font-weight:700;margin-top:4px;">${dataMap.eps}</div></div>
+                  <div class="summary-cell"><div style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);">连续放映</div><div class="tabular" style="font-family:var(--font-serif);font-size:20px;font-weight:700;color:var(--accent);margin-top:4px;">${dataMap.streak}</div></div>
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.modules.chronicle ? `
+              <div class="ledger-card">
+                <div class="ledger-head"><span>CHRONICLE · 光影编年史</span><span style="color:var(--accent);">跨越 38 年</span></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div style="padding:8px 10px;background:var(--surface-alt);border:1px solid var(--line);">
+                    <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);">最早观看影片</div>
+                    <div style="font-family:var(--font-serif);font-size:13px;font-weight:700;margin-top:3px;">《阿基拉》</div>
+                    <div class="tabular" style="font-family:var(--font-mono);font-size:10px;color:var(--bronze);margin-top:2px;">1988 · 大友克洋</div>
+                  </div>
+                  <div style="padding:8px 10px;background:var(--surface-alt);border:1px solid var(--line);">
+                    <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);">最新观看影片</div>
+                    <div style="font-family:var(--font-serif);font-size:13px;font-weight:700;margin-top:3px;">《葬送的芙莉莲 S2》</div>
+                    <div class="tabular" style="font-family:var(--font-mono);font-size:10px;color:var(--accent);margin-top:2px;">2026 · 新番连载</div>
+                  </div>
+                </div>
+                <div class="era-ruler">
+                  ${[
+                    { label: '80s', h: 16, peak: false },
+                    { label: '90s', h: 32, peak: false },
+                    { label: '00s', h: 52, peak: true },
+                    { label: '10s', h: 42, peak: false },
+                    { label: '20s', h: 48, peak: false }
+                  ].map(e => `
+                    <div class="era-col">
+                      <div class="era-bar ${e.peak ? 'peak' : ''}" style="height:${e.h}px;"></div>
+                      <span style="font-family:var(--font-mono);font-size:9px;color:${e.peak ? 'var(--accent)' : 'var(--text-muted)'};">${e.label}</span>
+                    </div>
+                  `).join('')}
+                </div>
+                <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;color:var(--text-muted);">
+                  <span>平均上映年份：<strong style="color:var(--text);">2014</strong></span>
+                  <span>最偏爱年代：<strong style="color:var(--accent);">2000s (34%)</strong></span>
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.modules.badges ? (() => {
+              const filteredBadges = BADGES.filter(b => {
+                if (state.badgeFilter === 'unlocked') return b.unlocked;
+                if (state.badgeFilter === 'hidden') return b.hidden;
+                return true;
+              });
+              return `
+              <div class="ledger-card">
+                <div class="ledger-head"><span>HALL OF BADGES · 观影徽章殿堂</span><span>${BADGES.filter(b=>b.unlocked).length}/${BADGES.length} 已解锁</span></div>
+                <div class="badge-toolbar">
+                  <div style="display:flex;gap:4px;">
+                    <button class="badge-filter-btn ${state.badgeFilter==='all'?'active':''}" onclick="state.badgeFilter='all'; render();">全部(30)</button>
+                    <button class="badge-filter-btn ${state.badgeFilter==='unlocked'?'active':''}" onclick="state.badgeFilter='unlocked'; render();">已解锁</button>
+                    <button class="badge-filter-btn ${state.badgeFilter==='hidden'?'active':''}" onclick="state.badgeFilter='hidden'; render();">隐藏(6)</button>
+                  </div>
+                  <button class="badge-filter-btn ${state.revealHidden?'active':''}" onclick="state.revealHidden=!state.revealHidden; render();">
+                    ${state.revealHidden ? '✦ 已揭晓隐藏' : '揭晓隐藏成就'}
+                  </button>
+                </div>
+                <div class="badge-grid no-scrollbar">
+                  ${filteredBadges.map(b => {
+                    const isSealed = b.hidden && !b.unlocked && !state.revealHidden;
+                    return `
+                    <div class="badge-item ${(!b.unlocked && !isSealed) ? 'locked' : ''}" onclick="openBadgeModal('${b.id}')">
+                      <div class="badge-art-box">${buildBadgeArtSvg(b.art, isSealed)}</div>
+                      <div style="font-family:var(--font-serif);font-size:11px;font-weight:700;line-height:1.2;">${isSealed ? '？？？' : b.name}</div>
+                      <div style="font-family:var(--font-mono);font-size:8px;color:${b.hidden ? 'var(--accent)' : (b.unlocked ? 'var(--bronze)' : 'var(--text-muted)')};margin-top:2px;">
+                        ${isSealed ? '隐藏档案' : (b.unlocked ? b.date : '未解锁')}
+                      </div>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>`;
+            })() : ''}
+
+            ${state.modules.timeline ? `
+              <div class="ledger-card">
+                <div class="ledger-head"><span>EDITING TIMELINE · 精确放映日志</span><span>${state.logs.length} 条</span></div>
+                ${state.logs.map(l => `
+                  <div class="timeline-row">
+                    <div>
+                      <div style="display:flex;align-items:center;gap:5px;font-family:var(--font-serif);font-size:13px;font-weight:700;">
+                        ${getEmblemSvg(l.emblem, 13, 'var(--accent)')}
+                        <span>${l.title}</span>
+                        <span style="font-family:var(--font-mono);font-size:10px;color:var(--accent);">${l.ep}</span>
+                      </div>
+                      <div class="tabular" style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:2px;">${l.date} · ${l.start} - ${l.end}</div>
+                    </div>
+                    <span class="tabular" style="font-family:var(--font-mono);font-size:11px;font-weight:700;">${fmtDur(l.sec)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${state.modules.moon ? `
+              <div class="ledger-card">
+                <div class="ledger-head"><span>LUNAR HEATMAP · 28天月相热力图</span><span>PHASES</span></div>
+                <div class="moon-grid">
+                  ${moonLevels.map((lv, i) => `<div class="moon-cell">${buildMoonSvg(lv)}<span>${i + 1}</span></div>`).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.modules.dial ? `
+              <div class="ledger-card dial-card">
+                <div class="ledger-head"><span>ASTRONOMICAL DIAL · 24H 星象作息盘</span><span>深夜放映党</span></div>
+                ${buildDialSvg()}
+              </div>
+            ` : ''}
+
+            ${state.modules.records ? `
+              <div class="ledger-card">
+                <div class="ledger-head"><span>HALL OF RECORDS · 个人最高纪录</span><span>ARCHIVE</span></div>
+                <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;">
+                    <span style="display:flex;align-items:center;gap:6px;">${getRawEmblemSvg('hourglass', 14, 'var(--accent)')} 累计耗时最久</span><strong>葬送的芙莉莲 · 11h 20m</strong>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;">
+                    <span style="display:flex;align-items:center;gap:6px;">${getRawEmblemSvg('starburst', 14, 'var(--accent)')} 单次连看马拉松</span><strong class="tabular">5h 42m 18s</strong>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="display:flex;align-items:center;gap:6px;">${getRawEmblemSvg('lunar', 14, 'var(--accent)')} 最晚午夜场</span><strong class="tabular" style="color:var(--accent);">02:48:19</strong>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.modules.split ? `
+              <div class="ledger-card">
+                <div class="ledger-head"><span>VINYL GENRE · 黑胶分区偏好</span><span>44% ANIME</span></div>
+                <div style="display:flex;align-items:center;gap:14px;">
+                  <svg width="78" height="78" viewBox="0 0 80 80" style="flex-shrink:0;">
+                    <circle cx="40" cy="40" r="32" fill="none" stroke="var(--text)" stroke-width="12" stroke-dasharray="88 201"/>
+                    <circle cx="40" cy="40" r="32" fill="none" stroke="var(--accent)" stroke-width="12" stroke-dasharray="56 201" stroke-dashoffset="-88"/>
+                    <circle cx="40" cy="40" r="32" fill="none" stroke="var(--sub)" stroke-width="12" stroke-dasharray="34 201" stroke-dashoffset="-144"/>
+                    <circle cx="40" cy="40" r="32" fill="none" stroke="var(--bronze)" stroke-width="12" stroke-dasharray="23 201" stroke-dashoffset="-178"/>
+                    <circle cx="40" cy="40" r="14" fill="var(--bg)"/>
+                    <circle cx="40" cy="40" r="4" fill="var(--accent)"/>
+                  </svg>
+                  <div style="flex:1;font-family:var(--font-mono);font-size:11px;display:flex;flex-direction:column;gap:5px;">
+                    <div style="display:flex;justify-content:space-between;"><span>■ 日漫</span><strong>44%</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:var(--accent);">■ 国产剧</span><strong>28%</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:var(--sub);">■ 美漫</span><strong>16%</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:var(--bronze);">■ 电影</span><strong>12%</strong></div>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.modules.deviceSplit ? `
+              <div class="ledger-card">
+                <div class="ledger-head"><span>DUAL DEVICE · 手机 vs iPad 分布</span><span>VPS 聚合</span></div>
+                <div style="display:flex;flex-direction:column;gap:8px;font-family:var(--font-mono);font-size:11px;">
+                  <div>
+                    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>iPad 沉浸观影</span><strong style="color:var(--accent);">68% · 33.1h</strong></div>
+                    <div style="height:6px;background:var(--surface-alt);border:1px solid var(--line);"><div style="width:68%;height:100%;background:var(--accent);"></div></div>
+                  </div>
+                  <div>
+                    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Android 碎片时间</span><strong>32% · 15.5h</strong></div>
+                    <div style="height:6px;background:var(--surface-alt);border:1px solid var(--line);"><div style="width:32%;height:100%;background:var(--text);"></div></div>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // --- 5.4 影评 (实体剧场电影票根) ---
+    function buildBarcodeSvg(color) {
+      const bars = [2,1,3,1,1,2,3,1,2,1,1,3,2,1,2,2,1,3,1,2];
+      let y = 0;
+      const rects = bars.map((h, i) => {
+        const curY = y;
+        y += h + (i % 2 === 0 ? 2 : 1.5);
+        return `<rect x="0" y="${curY}" width="18" height="${h}" fill="${color}"/>`;
+      }).join('');
+      return `<svg width="18" height="72" viewBox="0 0 18 72">${rects}</svg>`;
+    }
+
+    function renderReviews() {
+      return `
+        <div class="archive-page">
+          <div class="page-header">
+            <div>
+              <div class="page-kicker">TICKET ARCHIVE · 剧场票根册</div>
+              <h1 class="page-h1">影评票根</h1>
+            </div>
+            <button class="wire-btn accent" style="border:1.5px solid var(--border-strong);" onclick="openTicketModal()">+ 印制票根</button>
+          </div>
+
+          <div class="tickets-wrap">
+            ${state.tickets.map(t => {
+              const cls = t.theme === 'auto' ? 'auto-face' : t.theme;
+              const barColor = (t.theme === 'ink' || (t.theme === 'auto' && state.mode === 'dark')) ? '#EAE5DA' : '#13191B';
+              return `
+                <article class="ticket ${cls}">
+                  <div class="notch-l"></div>
+                  <div class="notch-r"></div>
+                  <div class="ticket-body">
+                    <div class="postmark">已映 · ARCHIVED</div>
+                    <div>
+                      <span style="display:inline-block;padding:2px 6px;border:1px solid currentColor;font-family:var(--font-mono);font-size:9px;opacity:0.85;">${t.tag}</span>
+                      <h3 style="font-family:var(--font-serif);font-size:18px;font-weight:700;margin-top:6px;padding-right:76px;">${t.title}</h3>
+                      <div style="margin-top:4px;display:flex;gap:3px;">
+                        ${Array.from({length: 5}, (_, i) => star4(11, i < t.rating ? 'var(--accent)' : 'rgba(150,150,150,0.28)')).join('')}
+                      </div>
+                    </div>
+                    <p style="font-size:12px;line-height:1.6;margin:10px 0;opacity:0.9;">“${t.quote}”</p>
+                    <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:9px;opacity:0.75;border-top:1px dashed currentColor;padding-top:6px;">
+                      <span>DATE ${t.date}</span>
+                      <span>TIME ${t.dur}</span>
+                    </div>
+                  </div>
+                  <div class="ticket-stub">
+                    <span style="font-family:var(--font-mono);font-size:8px;letter-spacing:0.12em;">ADMIT ONE</span>
+                    <div style="display:flex;align-items:center;gap:5px;">
+                      ${buildBarcodeSvg(barColor)}
+                      <span style="font-family:var(--font-mono);font-size:9px;font-weight:700;writing-mode:vertical-rl;">${t.reel}</span>
+                    </div>
+                    <span>${star4(12, 'var(--accent)')}</span>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // --- 5.5 设置 (日夜切换 + 3套主题 + 10枚徽标 + VPS + 导出JSON) ---
+    function renderSettings() {
+      const themes = [
+        { id: 'rusty', name: '锈湖朱墨', cols: ['#111618', '#EAE5DA', '#A82820', '#2E5254'] },
+        { id: 'cobalt', name: '先锋钴蓝', cols: ['#0D111C', '#E8EBF0', '#1E40AF', '#B91C1C'] },
+        { id: 'silent', name: '暗房默片', cols: ['#121212', '#E6E3DC', '#9E2A2B', '#5E5B55'] }
+      ];
+      const previewItem = EMBLEMS.find(e => e.id === state.previewEmblem) || EMBLEMS[0];
+
+      return `
+        <div class="archive-page">
+          <div class="page-header">
+            <div>
+              <div class="page-kicker">CONTROL ROOM · 放映室中控台</div>
+              <h1 class="page-h1">系统设置</h1>
+            </div>
+            <span class="index-box accent">VPS v.${state.vpsVer}</span>
+          </div>
+
+          <div class="ledger-grid">
+            <!-- 1. 外观与日夜模式 -->
+            <div class="ledger-card">
+              <div class="ledger-head"><span>APPEARANCE · 日夜模式与主题</span><span>${state.mode === 'dark' ? 'NIGHT' : 'DAY'}</span></div>
+
+              <div class="setting-row" style="border-top:none;padding-top:0;margin-bottom:10px;">
+                <div>
+                  <div style="font-size:13px;font-weight:700;">夜间暗房模式</div>
+                  <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:2px;">开启后全站大块白底转为深邃暗房色调</div>
+                </div>
+                <button class="arch-switch ${state.mode === 'dark' ? 'on' : ''}" onclick="setMode(state.mode === 'dark' ? 'light' : 'dark')" aria-label="切换夜间模式"></button>
+              </div>
+
+              <div class="theme-cards">
+                ${themes.map(t => `
+                  <button class="theme-pick ${state.theme === t.id ? 'active' : ''}" onclick="setTheme('${t.id}')">
+                    <div class="swatch-strip">
+                      ${t.cols.map(c => `<div style="flex:1;background:${c};"></div>`).join('')}
+                    </div>
+                    <div style="font-family:var(--font-serif);font-size:12px;font-weight:700;">${t.name}</div>
+                    <div style="font-family:var(--font-mono);font-size:8px;color:var(--text-muted);margin-top:2px;">${state.theme === t.id ? '● 当前使用' : '点击切换'}</div>
+                  </button>
+                `).join('')}
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div style="font-size:13px;font-weight:700;">真实封面版画滤镜</div>
+                  <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:2px;">将彩色海报统一渲染为高反差双色版画风</div>
+                </div>
+                <button class="arch-switch ${state.printFilter ? 'on' : ''}" onclick="togglePrintFilter()" aria-label="切换版画滤镜"></button>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div style="font-size:13px;font-weight:700;">场记板手动打板模式</div>
+                  <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:2px;">开启后暂停在场记板，点击啪一声合上入画</div>
+                </div>
+                <button class="arch-switch ${state.manualClapper ? 'on' : ''}" onclick="state.manualClapper=!state.manualClapper; showToast(state.manualClapper?'已开启手动打板仪式模式':'已切换为自动快速打板'); render();" aria-label="切换手动打板"></button>
+              </div>
+            </div>
+
+            <!-- 2. 10 枚片名徽标图鉴 -->
+            <div class="ledger-card">
+              <div class="ledger-head"><span>TITLE EMBLEMS · 片名徽标图鉴</span><span>10 枚备用</span></div>
+              <div class="emblem-preview-bar">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  ${getRawEmblemSvg(previewItem.id, 18, 'var(--accent)')}
+                  <span style="font-family:var(--font-serif);font-size:15px;font-weight:700;">葬送的芙莉莲</span>
+                </div>
+                <span style="font-family:var(--font-mono);font-size:10px;color:var(--bronze);">[${previewItem.name}]</span>
+              </div>
+
+              <div class="emblem-grid">
+                ${EMBLEMS.map(e => `
+                  <button class="emblem-cell ${state.previewEmblem === e.id ? 'active' : ''}" onclick="state.previewEmblem='${e.id}'; render();">
+                    ${getRawEmblemSvg(e.id, 18, state.previewEmblem === e.id ? 'var(--accent)' : 'var(--text)')}
+                    <span style="font-size:9px;white-space:nowrap;">${e.name}</span>
+                  </button>
+                `).join('')}
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button onclick="state.globalEmblem=state.previewEmblem; showToast('已将「'+EMBLEMS.find(x=>x.id===state.previewEmblem).name+'」设为全局默认前缀'); render();" style="padding:8px;background:var(--accent);color:#EAE5DA;font-family:var(--font-mono);font-size:10px;font-weight:700;">
+                  设为全局统一前缀
+                </button>
+                <button onclick="state.globalEmblem=null; showToast('已恢复按作品自动分配不同徽标'); render();" style="padding:8px;border:1.5px solid var(--border-strong);font-family:var(--font-mono);font-size:10px;font-weight:700;">
+                  按作品自动分配
+                </button>
+              </div>
+            </div>
+
+            <!-- 3. VPS 私有云同步与数据导出 -->
+            <div class="ledger-card">
+              <div class="ledger-head"><span>VPS PRIVATE SYNC · 私有云同步</span><span style="color:var(--accent);">v.${state.vpsVer}</span></div>
+              <div style="display:flex;flex-direction:column;gap:8px;font-family:var(--font-mono);font-size:11px;margin-bottom:10px;">
+                <div style="padding:7px 9px;background:var(--surface-alt);border:1px solid var(--line);">
+                  <div style="font-size:9px;color:var(--text-muted);">VPS ENDPOINT</div>
+                  <div style="margin-top:2px;word-break:break-all;">${state.vpsHost}</div>
+                </div>
+                <div style="padding:7px 9px;background:var(--surface-alt);border:1px solid var(--line);display:flex;justify-content:space-between;">
+                  <span>API TOKEN</span><span>${state.vpsToken}</span>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;">
+                <button onclick="triggerVpsSync()" style="padding:9px;background:var(--accent);color:#EAE5DA;font-family:var(--font-mono);font-size:11px;font-weight:700;">
+                  ${state.syncing ? '⟳ 同步中...' : '校验并同步 VPS'}
+                </button>
+                <button onclick="exportLocalJson()" style="padding:9px;border:1.5px solid var(--border-strong);font-family:var(--font-mono);font-size:11px;font-weight:700;">
+                  导出 JSON
+                </button>
+              </div>
+            </div>
+
+            <!-- 4. 开源影视源管理 -->
+            <div class="ledger-card">
+              <div class="ledger-head"><span>OPEN SOURCES · 开源影视源</span><span>${state.sources.filter(s => s.on).length}/${state.sources.length} 启用</span></div>
+              <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px;">
+                ${state.sources.map((s, i) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 9px;background:var(--surface-alt);border:1px solid var(--line);">
+                    <div>
+                      <div style="font-size:12px;font-weight:700;">${s.name}</div>
+                      <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);margin-top:2px;">[${s.type}] · 延迟 <span class="tabular" style="color:${s.ping < 60 ? 'var(--bronze)' : 'var(--accent)'};font-weight:700;">${s.ping}ms</span></div>
+                    </div>
+                    <button class="arch-switch ${s.on ? 'on' : ''}" onclick="state.sources[${i}].on=!state.sources[${i}].on; render();" aria-label="切换影视源"></button>
+                  </div>
+                `).join('')}
+              </div>
+              <button onclick="pingAllSources()" style="width:100%;padding:8px;border:1.5px solid var(--border-strong);font-family:var(--font-mono);font-size:11px;font-weight:700;">一键全源测速</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function triggerVpsSync() {
+      if (state.syncing) return;
+      state.syncing = true;
+      render();
+      setTimeout(() => {
+        state.syncing = false;
+        const prev = state.vpsVer;
+        state.vpsVer += 1;
+        showToast(`VPS 校验完成 · 增量合并 v.${prev} → v.${state.vpsVer}`);
+        render();
+      }, 650);
+    }
+
+    function exportLocalJson() {
+      const payload = JSON.stringify({ version: state.vpsVer, logs: state.logs, tickets: state.tickets }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `reellog_backup_v${state.vpsVer}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已导出本地观影档案 JSON 备份');
+    }
+
+    function pingAllSources() {
+      state.sources.forEach(s => { s.ping = Math.floor(14 + Math.random() * 88); });
+      state.sources.sort((a, b) => a.ping - b.ping);
+      showToast('全源测速完成 · 已按延迟自动排序');
+      render();
+    }
+
+    // ============================================================
+    // 6. ACTION 过场与实时计时播放器
+    // ============================================================
+    function launchAction(showId) {
+      const show = SHOWS.find(s => s.id === showId) || SHOWS[0];
+      state.player.show = show;
+      state.player.startStr = nowHMS();
+
+      document.getElementById('clap-title').textContent = show.title;
+      document.getElementById('clap-ep').textContent = `${show.ep} · ${show.epTitle}`;
+      document.getElementById('clap-time').textContent = state.player.startStr;
+      document.getElementById('clap-hint').textContent = state.manualClapper
+        ? '[ 手动打板模式：点击场记板啪一声合上入画 ]'
+        : '[ 自动打板中 · 点击可立即入画 ]';
+
+      const ov = document.getElementById('action-overlay');
+      const top = document.getElementById('clapper-top');
+      const wipe = document.getElementById('shutter-wipe');
+      top.classList.remove('snapped');
+      wipe.classList.remove('sweep');
+      ov.classList.add('open');
+
+      clearTimeout(state.actionTimer);
+      if (!state.manualClapper) {
+        state.actionTimer = setTimeout(() => {
+          top.classList.add('snapped');
+          wipe.classList.add('sweep');
+          state.actionTimer = setTimeout(openPlayer, 400);
+        }, 460);
+      }
+    }
+
+    function snapActionNow() {
+      clearTimeout(state.actionTimer);
+      document.getElementById('clapper-top').classList.add('snapped');
+      document.getElementById('shutter-wipe').classList.add('sweep');
+      state.actionTimer = setTimeout(openPlayer, 220);
+    }
+
+    function openPlayer() {
+      document.getElementById('action-overlay').classList.remove('open');
+      const s = state.player.show;
+      state.player.sec = 0;
+      state.player.paused = false;
+      state.player.spdIdx = 0;
+
+      document.getElementById('pl-title').textContent = s.title;
+      document.getElementById('pl-ep').textContent = `${s.ep} · ${s.epTitle}`;
+      document.getElementById('pl-start').textContent = state.player.startStr;
+      document.getElementById('pl-elapsed').textContent = '00:00:00';
+      document.getElementById('pl-speed-val').textContent = '1.0x';
+      document.getElementById('pl-art').innerHTML = buildMoviePosterSvg(s);
+      document.getElementById('btn-pl-pause').textContent = '暂停放映';
+      document.getElementById('pl-status').textContent = '放映中 · 精确计时运行';
+      document.getElementById('rec-lamp').classList.add('on');
+      document.getElementById('player-overlay').classList.add('open');
+
+      clearInterval(state.player.timer);
+      state.player.timer = setInterval(() => {
+        if (!state.player.paused) {
+          state.player.sec += 1;
+          document.getElementById('pl-elapsed').textContent = fmtHMS(state.player.sec);
+          document.getElementById('pl-bar').style.width = `${Math.min(100, 18 + state.player.sec * 2)}%`;
+        }
+      }, 1000);
+    }
+
+    function togglePause() {
+      state.player.paused = !state.player.paused;
+      document.getElementById('btn-pl-pause').textContent = state.player.paused ? '继续放映' : '暂停放映';
+      document.getElementById('pl-status').textContent = state.player.paused ? '已暂停 · 计时挂起' : '放映中 · 精确计时运行';
+      document.getElementById('rec-lamp').classList.toggle('on', !state.player.paused);
+    }
+
+    function cycleSpeed() {
+      state.player.spdIdx = (state.player.spdIdx + 1) % state.player.speeds.length;
+      const spd = state.player.speeds[state.player.spdIdx];
+      document.getElementById('pl-speed-val').textContent = spd;
+      showToast(`倍速 ${spd} · 物理耗时独立精确统计`);
+    }
+
+    function captureShutterNote() {
+      showToast(`已捕获快门笔记 · 时间戳 ${fmtHMS(state.player.sec)}`);
+    }
+
+    function finishPlayback() {
+      clearInterval(state.player.timer);
+      document.getElementById('player-overlay').classList.remove('open');
+      const prev = state.vpsVer;
+      state.vpsVer += 1;
+      state.logs.unshift({
+        id: Date.now(),
+        title: state.player.show.title,
+        emblem: state.player.show.emblem,
+        ep: state.player.show.ep,
+        date: '刚刚',
+        start: state.player.startStr,
+        end: nowHMS(),
+        sec: Math.max(1, state.player.sec)
+      });
+      showToast(`VPS 静默同步完成 · v.${prev} → v.${state.vpsVer}`);
+      if (state.tab === 'stats' || state.tab === 'settings') render();
+    }
+
+    // ============================================================
+    // 7. 弹窗集合 (徽章典藏 / 手动补录 / 板块管理 / 印制票根)
+    // ============================================================
+    function openModal(html) {
+      document.getElementById('modal-box').innerHTML = html;
+      document.getElementById('modal-bg').classList.add('open');
+    }
+    function closeModal() { document.getElementById('modal-bg').classList.remove('open'); }
+
+    function openBadgeModal(badgeId) {
+      const b = BADGES.find(x => x.id === badgeId) || BADGES[0];
+      const isSealed = b.hidden && !b.unlocked && !state.revealHidden;
+      openModal(`
+        <div style="padding:12px 14px;border-bottom:1.5px solid var(--border-strong);display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-family:var(--font-serif);font-size:15px;">${b.hidden ? '隐藏观影徽章 · 典藏版画' : '观影徽章 · 典藏版画'}</strong>
+          <button onclick="closeModal()">✕</button>
+        </div>
+        <div style="padding:18px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;">
+          <div style="width:196px;height:196px;border:2px solid var(--border-strong);box-shadow:5px 5px 0 var(--accent);${(!b.unlocked && !isSealed) ? 'filter:grayscale(85%);opacity:0.65;' : ''}">
+            ${buildBadgeArtSvg(b.art, isSealed)}
+          </div>
+          <div>
+            <div style="font-family:var(--font-serif);font-size:20px;font-weight:700;">${isSealed ? '？？？ · 隐藏档案' : b.name}</div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--accent);margin-top:4px;">
+              ${isSealed ? 'SEALED · 神秘隐藏成就' : (b.unlocked ? 'UNLOCKED · ' + b.date : 'LOCKED · 尚未达成')}
+            </div>
+            <p style="font-size:12px;color:var(--text-muted);margin-top:8px;line-height:1.55;">
+              ${isSealed ? b.clue : b.desc}
+            </p>
+          </div>
+        </div>
+      `);
+    }
+
+    function openManualModal() {
+      openModal(`
+        <div style="padding:12px 14px;border-bottom:1.5px solid var(--border-strong);display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-family:var(--font-serif);font-size:15px;">场记板 · 手动补录观影</strong>
+          <button onclick="closeModal()">✕</button>
+        </div>
+        <div style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+          <select id="m-title" style="padding:8px;border:1px solid var(--border-strong);background:var(--surface-alt);font-size:12px;">
+            ${SHOWS.map(s => `<option value="${s.id}">${s.title}</option>`).join('')}
+          </select>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="m-ep" value="EP.09" style="padding:8px;border:1px solid var(--border-strong);background:var(--surface-alt);font-family:var(--font-mono);font-size:12px;"/>
+            <input id="m-min" type="number" value="45" min="1" style="padding:8px;border:1px solid var(--border-strong);background:var(--surface-alt);font-family:var(--font-mono);font-size:12px;"/>
+          </div>
+          <button onclick="submitManual()" style="padding:10px;background:var(--accent);color:#EAE5DA;font-family:var(--font-mono);font-size:11px;font-weight:700;">写入日志并同步 VPS</button>
+        </div>
+      `);
+    }
+
+    function submitManual() {
+      const s = SHOWS.find(x => x.id === document.getElementById('m-title').value) || SHOWS[0];
+      const ep = document.getElementById('m-ep').value || '正片';
+      const min = Math.max(1, parseInt(document.getElementById('m-min').value, 10) || 45);
+      const now = nowHMS();
+      const prev = state.vpsVer; state.vpsVer += 1;
+      state.logs.unshift({ id: Date.now(), title: s.title, emblem: s.emblem, ep, date: '手动补录', start: now, end: now, sec: min * 60 });
+      closeModal();
+      showToast(`已补录 ${min}m · VPS v.${prev} → v.${state.vpsVer}`);
+      if (state.tab === 'stats') render();
+    }
+
+    function openModuleModal() {
+      const names = { summary: '总览档案表', chronicle: '光影编年史（年代跨度）', badges: '观影徽章殿堂（30枚）', timeline: '精确放映日志', moon: '28天月相热力图', dial: '24H 星象作息盘', records: '个人最高纪录', split: '黑胶分区偏好', deviceSplit: '手机 vs iPad 设备对比' };
+      openModal(`
+        <div style="padding:12px 14px;border-bottom:1.5px solid var(--border-strong);display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-family:var(--font-serif);font-size:15px;">统计板块管理（仅隐藏）</strong>
+          <button onclick="closeModal()">✕</button>
+        </div>
+        <div style="padding:10px 14px 14px;">
+          ${Object.entries(names).map(([k, v]) => `
+            <label style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;">
+              <span>${v}</span>
+              <input type="checkbox" ${state.modules[k] ? 'checked' : ''} onchange="state.modules['${k}']=this.checked; render();" style="accent-color:var(--accent);width:16px;height:16px;"/>
+            </label>
+          `).join('')}
+        </div>
+      `);
+    }
+
+    function openTicketModal() {
+      openModal(`
+        <div style="padding:12px 14px;border-bottom:1.5px solid var(--border-strong);display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-family:var(--font-serif);font-size:15px;">印制新剧场票根</strong>
+          <button onclick="closeModal()">✕</button>
+        </div>
+        <div style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+          <select id="t-show" style="padding:8px;border:1px solid var(--border-strong);background:var(--surface-alt);font-size:12px;">
+            ${SHOWS.map(s => `<option value="${s.id}">${s.title} (${s.hours})</option>`).join('')}
+          </select>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <select id="t-rate" style="padding:8px;border:1px solid var(--border-strong);background:var(--surface-alt);font-family:var(--font-mono);font-size:12px;">
+              <option value="5">✦✦✦✦✦ 5 星</option>
+              <option value="4">✦✦✦✦ 4 星</option>
+              <option value="3">✦✦✦ 3 星</option>
+            </select>
+            <select id="t-theme" style="padding:8px;border:1px solid var(--border-strong);background:var(--surface-alt);font-size:12px;">
+              <option value="auto">跟随系统日/夜模式</option>
+              <option value="bone">做旧骨白纸面</option>
+              <option value="ink">墨黑反色典藏</option>
+            </select>
+          </div>
+          <textarea id="t-quote" rows="3" placeholder="写下你的观影评语..." style="padding:8px;border:1px solid var(--border-strong);background:var(--surface-alt);font-size:12px;resize:none;"></textarea>
+          <button onclick="submitTicket()" style="padding:10px;background:var(--accent);color:#EAE5DA;font-family:var(--font-mono);font-size:11px;font-weight:700;">盖章印制票根</button>
+        </div>
+      `);
+    }
+
+    function submitTicket() {
+      const s = SHOWS.find(x => x.id === document.getElementById('t-show').value) || SHOWS[0];
+      const rating = parseInt(document.getElementById('t-rate').value, 10) || 5;
+      const theme = document.getElementById('t-theme').value;
+      const quote = document.getElementById('t-quote').value.trim() || '幕布落下，银盐光影仍留存在记忆的暗房里。';
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const letter = letters[state.tickets.length % letters.length];
+      const prev = state.vpsVer; state.vpsVer += 1;
+      state.tickets.unshift({
+        tag: `ARCHIVE · ${letter}`,
+        title: s.title,
+        date: '2026.12.17',
+        dur: s.hours,
+        rating,
+        quote,
+        reel: `REEL · ${letter}`,
+        theme
+      });
+      closeModal();
+      showToast(`票根已印制 · VPS v.${prev} → v.${state.vpsVer}`);
+      render();
+    }
+
+    // ============================================================
+    // 8. 初始化
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        setDevice('phone');
+      } catch (e) {
+        document.getElementById('viewport').innerHTML = `<div style="padding:20px;color:#A82820;">初始化异常: ${e.message}</div>`;
+      }
+    });
+  </script>
+</body>
+</html>
