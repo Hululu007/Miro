@@ -154,11 +154,13 @@ class SourceAggregatorService {
       );
     }
 
+    final headers = RuleSourceParser.extractRuleHeaders(source.rulePayload);
     final sw = Stopwatch()..start();
     try {
       final response = await _dio.head<dynamic>(
         probeUrl,
         options: Options(
+          headers: headers,
           followRedirects: true,
           validateStatus: (code) => code != null && code < 500,
         ),
@@ -173,26 +175,28 @@ class SourceAggregatorService {
       );
     } on DioException catch (err) {
       sw.stop();
-      // 部分源拒绝 HEAD（405），降级尝试轻量 GET
-      if (err.response?.statusCode == 405) {
-        try {
-          final sw2 = Stopwatch()..start();
-          final getResp = await _dio.get<dynamic>(
-            probeUrl,
-            options: Options(
-              validateStatus: (code) => code != null && code < 500,
-            ),
-          );
-          sw2.stop();
-          return SourceSpeedTestResult(
-            sourceId: source.sourceId,
-            sourceName: source.name,
-            latencyMs: sw2.elapsedMilliseconds.clamp(1, 9999),
-            reachable: true,
-            statusCode: getResp.statusCode,
-          );
-        } catch (_) {}
-      }
+      // 多数动漫站不支持或拦截 HEAD，任意 HEAD 失败均降级尝试轻量 GET
+      try {
+        final sw2 = Stopwatch()..start();
+        final getResp = await _dio.get<dynamic>(
+          probeUrl,
+          options: Options(
+            headers: headers,
+            followRedirects: true,
+            responseType: ResponseType.plain,
+            validateStatus: (code) => code != null && code < 500,
+          ),
+        );
+        sw2.stop();
+        return SourceSpeedTestResult(
+          sourceId: source.sourceId,
+          sourceName: source.name,
+          latencyMs: sw2.elapsedMilliseconds.clamp(1, 9999),
+          reachable: true,
+          statusCode: getResp.statusCode,
+        );
+      } catch (_) {}
+
       return SourceSpeedTestResult(
         sourceId: source.sourceId,
         sourceName: source.name,
