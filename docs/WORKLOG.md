@@ -2,8 +2,8 @@
 
 > **最后更新**：2026-12-18  
 > **GitHub 仓库**：`satakeaya63-source/Miro`（Flutter 项目根目录即为仓库根目录）  
-> **当前总体进度**：✅ 阶段 1 完成 ｜ ✅ 阶段 2 完成 ｜ ⏭️ 待进入 **阶段 3**  
-> **最新验证状态**：`flutter analyze` 0 问题；`flutter test` **18/18 全部通过**
+> **当前总体进度**：✅ 阶段 1 完成 ｜ ✅ 阶段 2 完成 ｜ ✅ 阶段 3 完成 ｜ ⏭️ 待进入 **阶段 4**  
+> **最新验证状态**：`flutter analyze` 0 问题；`flutter test` **25/25 全部通过**
 
 ---
 
@@ -89,35 +89,58 @@
   * `lib/features/home/presentation/widgets/home_lower_stage.dart` — `30°/45°/60°` 量角标尺、片名前置徽标、游标卡尺进度条、斜纹硬阴影「ACTION · 继续播放」印章按钮、无序号「PLAYBILL · 剧院待看剧目」（iPad 横屏自动双列）
 * **其余 Tab 当前状态**
   * `lib/features/settings/presentation/settings_placeholder_screen.dart` — **已实装**日夜切换、三套版画色系、海报滤镜、手动打板开关与 10 枚徽标图鉴（阶段 5 再补影视源测速、VPS 同步配置与 JSON/CSV 导出）
-  * `lib/features/library/presentation/library_placeholder_screen.dart` — 占位页（待阶段 3/5 实现）
+  * `lib/features/library/presentation/library_placeholder_screen.dart` — 占位页（待阶段 5 实现）
   * `lib/features/stats/presentation/stats_placeholder_screen.dart` — 占位页（待阶段 4 实现）
   * `lib/features/reviews/presentation/reviews_placeholder_screen.dart` — 占位页（待阶段 4 实现）
 
-### ✅ 自动化测试覆盖
+---
+
+### ✅ 阶段 3：`media_kit` 播放器、精确计时状态机、「ACTION」场记板过场与快门笔记
+
+* **依赖与初始化**
+  * 新增 `media_kit: ^1.2.6`、`media_kit_video: ^2.0.1`、`media_kit_libs_video: ^1.0.7`；`lib/main.dart` 启动时调用 `MediaKit.ensureInitialized()`。
+  * **无头测试注入约定**：通过 `reelMediaEngineFactoryProvider`（`lib/features/player/engine/reel_media_engine.dart`）将生产态 `MediaKitReelEngine` 与可断言的 `SimulatedReelMediaEngine` 解耦；无真实直链或无 libmpv 硬件解码环境时自动平滑运行剧场海报预览放映态，确保 Linux CI 测试全绿。
+* **核心引擎与状态机**
+  * `lib/features/player/engine/reel_media_engine.dart` — `ReelMediaEngine` 抽象、`MediaKitReelEngine`（惰性创建 `Player` + `VideoController`，支持 `openStream`/`seek`/`setRate`/`takeScreenshot` 与无缝切源进度保留）及 `SimulatedReelMediaEngine`
+  * `lib/features/player/engine/watch_timer_engine.dart` — 严格按 SPEC 4.2 实现精确计时状态机：
+    * 仅在 `playing == true && buffering == false`（且前台活跃）时按秒累加 `wall_duration_sec` 与按倍速换算的 `media_duration_sec`；
+    * 暂停或 `AppLifecycleState.paused` 切后台超过 **10 分钟** 自动切片结算当前 `watch_session`（经 `SessionDao.appendSession` 追加写入），恢复时分配新 UUID v4；
+    * **防睡着检测**：连续有效播放超阈值（默认 2.5 小时 / 150 分钟）且无任何屏幕触控时持久化 `PendingSleepGuard`。
+  * `lib/features/player/engine/sleep_guard_storage.dart` — `PendingSleepGuard` 模型与 `SharedPreferences` 持久化仓储；`SessionDao.correctSessionEndTime` 支持防睡着核对后局部修正结束时间（保持 `appendSession` 严格 `INSERT OR IGNORE`）
+* **场记板过场、播放页与交互弹窗（视觉对齐 `docs/prototype.html` lines 1368–1599）**
+  * `lib/features/player/presentation/action_clapper_overlay.dart` — 全屏 `OverlayEntry` 先锋版画场记板（-28° 铰链斜纹打板条砸下 + `HapticFeedback.heavyImpact()` + -14° 斜切主题色幕布扫屏；动态写入片名、集数、TAKE 遍数与开拍时间；自动模式 ~1.0s 无缝入画，手动打板模式支持点击或向下滑动打板条开播）
+  * `lib/features/player/presentation/reel_player_screen.dart` — 暗房放映页（呼吸闪烁 `REC` 红灯、16:9 银幕画框与可拖动时间轴、三栏等宽遥测条、暂停/继续、倍速循环 `1.0x/1.25x/1.5x/2.0x`、无缝切源保留进度、快门笔记时间轴刻点与点击跳转、结束放映结算归档并同步 `MediaDao.updatePlaybackProgress`）
+  * `lib/features/player/presentation/shutter_note_dialog.dart` — 冻结当前片内时间戳与可选截帧的快门笔记采集弹窗（写入 `NoteDao.addNote`）
+  * `lib/features/player/presentation/source_switcher_dialog.dart` — 读取 `SourceDao.getEnabledSources()` 并支持直链输入（`m3u8`/`mp4`/本地路径）无缝切源弹窗
+  * `lib/features/player/presentation/sleep_guard_dialog.dart` — 防睡着核对弹窗（按最后触控时间修正 / 快捷减时长 / 保留原纪录），已挂载在 `ReelShell` 启动及切回前台生命周期中自动检查弹出
+  * `lib/features/player/presentation/reel_playback_launcher.dart` — 统一放映启动器，已接入 `HomeScreen._handleLaunchMedia`（胶卷点击、`ACTION · 继续播放` 按钮与待看剧目单均已打通）
+
+### ✅ 自动化测试覆盖（25/25 全部通过）
 * `test/theme/reel_palette_test.dart`（7 项）：6 套 `prototype.html` 色板校验、`lerp`、5×4 滤镜矩阵、10 枚徽标 SVG、`AppearanceController` 持久化
 * `test/db/app_database_test.dart`（9 项）：5 张表 CRUD、`watch_sessions` `INSERT OR IGNORE` 防覆盖、`upsertIfNewer` 时间戳冲突解决、`StatsDao` 全部 9 类聚合查询
 * `test/widget_test.dart`（2 项）：手机 `390×844` 底栏 + 胶卷箭头切换 + 设置页切日间钴蓝；iPad `1024×768` 左侧导轨 + 胶卷横向拖拽
+* `test/player/watch_timer_engine_test.dart`（4 项）：缓冲/暂停不计秒与倍速双轨统计、暂停 < 10 分钟复用 UUID 与 ≥ 10 分钟自动切片开新 UUID、切后台 ≥ 10 分钟自动切片、2.5 小时防睡着检测触发与触控清零及修正落库
+* `test/player/player_flow_widget_test.dart`（3 项）：自动场记板 -> 播放页计时/暂停/倍速/无缝切源保留进度/快门笔记/归档全链路；手动打板模式等待下滑合板入画；下次启动自动弹出防睡着核对弹窗并修正 `watch_sessions`
 
 ---
 
-## 四、后续待办路线与阶段 3 交接入口
+## 四、后续待办路线与阶段 4 交接入口
 
-### ⏭️ 下一步：阶段 3（场记板过场 + `media_kit` 播放器 + 精确计时状态机 + 快门笔记）
+### ⏭️ 下一步：阶段 4（统计中心模块化看板 + 实体电影票根影评页）
 1. **接入点位置**：
-   * 当前首页 `HomeScreen._handleLaunchMedia`（[home_screen.dart](file:///home/antigravity/reellog/lib/features/home/presentation/home_screen.dart)）与待看单点击事件目前弹出 SnackBar 占位——阶段 3 直接在此接入全局「ACTION」场记板 `OverlayEntry` 并转场至播放页。
-   * 手动打板开关已持久化在 `appearanceControllerProvider.manualClapper`。
-   * TAKE 观看遍数可直接调用 `sessionDao.getLatestTakeCount(mediaId)`。
-2. **阶段 3 核心交付项**（视觉样式优先参考 `docs/prototype.html` lines 1503–1599）：
-   * 添加 `media_kit`、`media_kit_video`、`media_kit_libs_video` 依赖（注意 Android/iOS 初始化与单测可注入 Mock/Fake 播放控制器，确保无硬件解码器的 Linux CI 测试仍能跑通计时状态机）。
-   * **「ACTION」场记板过场 `OverlayEntry`**：0.9s~1.2s 动画，动态写入片名、集数、TAKE、精确开拍时间，斜纹打板条抬起砸下并触发 `HapticFeedback.heavyImpact()`，支持手动打板模式（点击/下滑打板条开播）。
-   * **精确计时状态机**（严格按 SPEC 4.2）：
-     * 仅在 `playing == true && buffering == false` 时每秒累加 `wall_duration_sec` 与 `media_duration_sec`（按倍速换算）。
-     * 暂停或切后台超过 **10 分钟** 自动切片结算当前 `watch_session`（写入 `SessionDao.appendSession`），恢复时生成新 UUID v4。
-     * **防睡着检测**：连续播放超阈值（如 2.5 小时）且无触控，下次打开弹窗询问修正结束时间。
-   * **播放页 UI**：呼吸闪烁 `REC` 红灯、倍速切换、无缝切源（保留进度）、结束放映结算归档（同步更新 `MediaDao.updatePlaybackProgress`）、角落「快门」按钮记录 `TimestampNotes`（写入 `NoteDao`）。
+   * 统计页替换 `lib/features/stats/presentation/stats_placeholder_screen.dart`（并在 `ReelShell` 接入），所有聚合查询已就绪于 `StatsDao`（`getPeriodSummary`、`getWatchTimeline`、`getDailyHeatmap`、`getHourlyDistribution`、`getPersonalRecords`、`getCategorySplit`、`getDeviceSplit`、`getCompletionStats`、`getMediaWatchSummary`）。
+   * 影评页替换 `lib/features/reviews/presentation/reviews_placeholder_screen.dart`，CRUD 与软删除已就绪于 `ReviewDao`、时间戳笔记已就绪于 `NoteDao`。
+2. **阶段 4 核心交付项**（视觉样式优先参考 `docs/prototype.html`）：
+   * **统计中心模块化看板**：
+     * `日 / 月 / 年 / 全部` 时间维度切换 + 「板块管理」弹窗（支持自由开关隐藏与拖拽排序，持久化至 `SharedPreferences`，不提供删除）。
+     * 精确放映日志（剪辑台时间轴色块，`HH:mm:ss - HH:mm:ss`、净观看时长、倍速）、28 天月相观影热力图、24 小时星象作息盘、个人最高纪录殿堂、分区偏好黑胶环形图、设备对比（手机 vs iPad）、追剧通关率。
+     * **30 枚观影徽章殿堂**（严格对齐 `docs/prototype.html` 中 24 枚常规 + 6 枚隐藏徽章及点击弹出高清详情卡）。
+   * **实体复古电影票根影评页**：
+     * 两侧半圆打孔缺口、撕裂虚线、竖排 SVG 条形码、倾斜朱红邮戳印章，支持**骨白纸质版**与**墨黑典藏版**票面切换。
+     * 撰写/编辑影评时自动带入 `StatsDao.getMediaWatchSummary(mediaId)` 观影起止日期、累计耗时及 `NoteDao` 记录的时间戳笔记。
+   * iPad 横屏（`>= 720dp`）自动切换为双列/多列看板布局。
 
 ### 后续阶段规划
-* **阶段 4**：统计中心模块化看板（`日/月/年/全部`、板块开关与拖拽排序、精确放映日志、28 天月相热力图、24 小时星象作息盘、个人纪录殿堂、分区黑胶环图、设备对比、30 枚观影徽章殿堂——含 `prototype.html` 中 24 常规 + 6 隐藏徽章）+ 实体电影票根影评页（骨白/墨黑切换、两侧打孔缺口、竖排条形码、朱红邮戳、自动带入 `StatsDao.getMediaWatchSummary` 与时间戳笔记）。
 * **阶段 5**：影库完整 UI（内嵌搜索/源状态/手动补录工具条、本周追更日历、猜你喜欢、2:3 网格）、TMDB/Bangumi 元数据、开源影视源双轨（JSON/XPath 解析 + `flutter_inappwebview` 嗅探 + WebDAV）、个人 VPS 同步后端（Go/FastAPI + SQLite + Docker Compose）与客户端增量同步队列、本地 JSON/CSV 导出、GitHub Actions 自动打包（Android APK + iPad IPA）。
 
 ---
@@ -126,5 +149,5 @@
 
 ```text
 请先阅读 docs/WORKLOG.md、docs/SPEC.md 和 docs/prototype.html（注意：UI 与配色如有冲突，以最终版 docs/prototype.html 为准）。
-目前阶段 1 和阶段 2 已完成且全部测试通过。请按阶段 3 的要求继续开发：集成 media_kit 播放器、精确计时状态机（含 10 分钟切片与防睡着检测）、「ACTION」场记板 OverlayEntry 过场动画（含手动打板模式）以及快门时间戳笔记，并补充单元测试后运行 flutter analyze 和 flutter test 验证。
+目前阶段 1、阶段 2 和阶段 3 已完成且全部测试通过。请按阶段 4 的要求继续开发：实现统计中心模块化看板（日/月/年/全部切换、板块开关与拖拽排序、精确放映日志、28 天月相热力图、24 小时星象作息盘、个人纪录殿堂、分区黑胶环图、设备对比、30 枚观影徽章殿堂）以及实体电影票根影评页（骨白/墨黑切换、打孔缺口、竖排条形码、朱红邮戳、自动带入观影摘要与时间戳笔记），完成后运行 flutter analyze 和 flutter test 验证，并更新 docs/WORKLOG.md 后提交推送到 main。
 ```

@@ -75,4 +75,24 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
     ]);
     return stmt.get();
   }
+
+  /// 防睡着检测确认后修正本地单条场次的结束时间与耗时
+  Future<int> correctSessionEndTime({
+    required String sessionId,
+    required DateTime correctedEndTime,
+    required int correctedWallDurationSec,
+    required int correctedMediaDurationSec,
+  }) {
+    final safeWall = correctedWallDurationSec < 1 ? 1 : correctedWallDurationSec;
+    final safeMedia =
+        correctedMediaDurationSec < 1 ? 1 : correctedMediaDurationSec;
+    return (update(watchSessions)..where((t) => t.sessionId.equals(sessionId)))
+        .write(
+          WatchSessionsCompanion(
+            endTime: Value(correctedEndTime.toUtc()),
+            wallDurationSec: Value(safeWall),
+            mediaDurationSec: Value(safeMedia),
+          ),
+        );
+  }
 }

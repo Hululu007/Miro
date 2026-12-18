@@ -8,6 +8,7 @@ import '../../../core/widgets/reel_star.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/db/models/media_meta.dart';
 import '../providers/home_providers.dart';
+import '../../player/presentation/reel_playback_launcher.dart';
 import 'widgets/foreground_white_lily.dart';
 import 'widgets/home_lower_stage.dart';
 import 'widgets/tilted_filmstrip_carousel.dart';
@@ -39,39 +40,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
-  void _handleLaunchMedia(BuildContext context, MediaItem item) {
-    final palette = context.reelPalette;
-    final meta = MediaMeta.parse(item.metaJson);
-    final ep = meta.resolveEpisodeBadge(item.currentEpisode);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: palette.ink,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.zero,
-            side: BorderSide(color: palette.bronze, width: 1),
-          ),
-          duration: const Duration(seconds: 2),
-          content: Row(
-            children: <Widget>[
-              ReelStar(size: 11, color: palette.accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'ACTION · ${item.title} ($ep) — 阶段 3 接入场记板与 MPV 播放内核',
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                    color: palette.paper,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+  Future<void> _handleLaunchMedia(BuildContext context, MediaItem item) async {
+    await ReelPlaybackLauncher.launch(
+      context: context,
+      ref: ref,
+      item: item,
+    );
   }
 
   @override

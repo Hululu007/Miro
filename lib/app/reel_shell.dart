@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/reel_palette.dart';
 import '../core/widgets/print_grain_overlay.dart';
 import '../core/widgets/reel_nav_icons.dart';
+import '../data/db/db_provider.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/home/providers/home_providers.dart';
 import '../features/library/presentation/library_placeholder_screen.dart';
+import '../features/player/engine/sleep_guard_storage.dart';
+import '../features/player/presentation/sleep_guard_dialog.dart';
 import '../features/reviews/presentation/reviews_placeholder_screen.dart';
 import '../features/settings/presentation/settings_placeholder_screen.dart';
 import '../features/stats/presentation/stats_placeholder_screen.dart';
@@ -15,17 +18,66 @@ import '../features/stats/presentation/stats_placeholder_screen.dart';
 ///
 /// - 手机端（宽度 < 720dp）：底部 5 枚纯矢量版画图标导航栏（无文字、无数字）
 /// - iPad 横屏 / 宽屏（宽度 >= 720dp）：左侧 70dp 竖向导轨 Navigation Rail（顶部「映」印章 + 5 枚矢量图标 + 底部竖排 VPS·SYNC）
-class ReelShell extends ConsumerWidget {
+class ReelShell extends ConsumerStatefulWidget {
   const ReelShell({super.key});
 
   static const double ipadBreakpoint = 720;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ReelShell> createState() => _ReelShellState();
+}
+
+class _ReelShellState extends ConsumerState<ReelShell>
+    with WidgetsBindingObserver {
+  bool _checkingSleepGuard = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkPendingSleepGuard();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkPendingSleepGuard();
+    }
+  }
+
+  Future<void> _checkPendingSleepGuard() async {
+    if (_checkingSleepGuard || !mounted) return;
+    final storage = ref.read(sleepGuardStorageProvider);
+    final pending = storage.readPending();
+    if (pending == null) return;
+
+    _checkingSleepGuard = true;
+    try {
+      await SleepGuardDialog.show(
+        context: context,
+        record: pending,
+        sessionDao: ref.read(sessionDaoProvider),
+        storage: storage,
+      );
+    } finally {
+      _checkingSleepGuard = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final palette = context.reelPalette;
     final activeTab = ref.watch(activeTabProvider);
     final tabController = ref.read(activeTabProvider.notifier);
-    final isWide = MediaQuery.sizeOf(context).width >= ipadBreakpoint;
+    final isWide = MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
 
     final pages = const <Widget>[
       HomeScreen(),
