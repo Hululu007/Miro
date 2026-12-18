@@ -2,8 +2,8 @@
 
 > **最后更新**：2026-12-18  
 > **GitHub 仓库**：`satakeaya63-source/Miro`（Flutter 项目根目录即为仓库根目录）  
-> **当前总体进度**：✅ 阶段 1 完成 ｜ ✅ 阶段 2 完成 ｜ ✅ 阶段 3 完成 ｜ ✅ 阶段 4 完成 ｜ ⏭️ 待进入 **阶段 5**  
-> **最新验证状态**：`flutter analyze` 0 问题；`flutter test` **31/31 全部通过**
+> **当前总体进度**：✅ 阶段 1 完成 ｜ ✅ 阶段 2 完成 ｜ ✅ 阶段 3 完成 ｜ ✅ 阶段 4 完成 ｜ ✅ 阶段 5 完成（全路线交付完毕）  
+> **最新验证状态**：`flutter analyze` 0 问题；`flutter test` **41/41 全部通过**；VPS 服务端 `server/test_sync_server.py` 端到端测试通过
 
 ---
 
@@ -89,9 +89,7 @@
   * `lib/features/home/presentation/widgets/foreground_white_lily.dart` — 左上角 `IgnorePointer` 前景白百合（配星象虚线圆轨与微月相，随胶卷拖拽实时视差位移与摇曳回弹）
   * `lib/features/home/presentation/widgets/home_lower_stage.dart` — `30°/45°/60°` 量角标尺、片名前置徽标、游标卡尺进度条、斜纹硬阴影「ACTION · 继续播放」印章按钮、无序号「PLAYBILL · 剧院待看剧目」（iPad 横屏自动双列）
 * **其余 Tab 当前状态**
-  * `lib/features/settings/presentation/settings_placeholder_screen.dart` — **已实装**日夜切换、三套版画色系、海报滤镜、手动打板开关与 10 枚徽标图鉴（阶段 5 再补影视源测速、VPS 同步配置与 JSON/CSV 导出）
-  * `lib/features/library/presentation/library_placeholder_screen.dart` — 占位页（待阶段 5 实现）
-  * 统计中心与影评票根页已于阶段 4 正式实装并移除旧占位页
+  * 全部 5 个核心页面（首页 / 影库 / 统计 / 影评 / 设置）均已正式实装并接入 `ReelShell`，所有阶段性占位页均已移除。
 
 ---
 
@@ -113,7 +111,7 @@
   * `lib/features/player/presentation/shutter_note_dialog.dart` — 冻结当前片内时间戳与可选截帧的快门笔记采集弹窗（写入 `NoteDao.addNote`）
   * `lib/features/player/presentation/source_switcher_dialog.dart` — 读取 `SourceDao.getEnabledSources()` 并支持直链输入（`m3u8`/`mp4`/本地路径）无缝切源弹窗
   * `lib/features/player/presentation/sleep_guard_dialog.dart` — 防睡着核对弹窗（按最后触控时间修正 / 快捷减时长 / 保留原纪录），已挂载在 `ReelShell` 启动及切回前台生命周期中自动检查弹出
-  * `lib/features/player/presentation/reel_playback_launcher.dart` — 统一放映启动器，已接入 `HomeScreen._handleLaunchMedia`（胶卷点击、`ACTION · 继续播放` 按钮与待看剧目单均已打通）
+  * `lib/features/player/presentation/reel_playback_launcher.dart` — 统一放映启动器，已接入首页、影库追更日历、猜你喜欢与海报网格，且在放映归档后自动触发静默 VPS 增量推送
 
 ### ✅ 阶段 4：统计中心模块化看板与实体电影票根影评页
 
@@ -131,11 +129,38 @@
 * **实体复古电影票根影评页（对齐 `docs/prototype.html` 5.4 与 SPEC 3.5）**
   * `lib/features/reviews/providers/reviews_providers.dart` — `reviewTicketsProvider`（关联作品与 A–Z 胶卷代号，零装饰数字序号）与 `mediaReviewContextProvider`（聚合 `StatsDao.getMediaWatchSummary` 与 `NoteDao.getByMediaId`）
   * `lib/features/reviews/presentation/widgets/cinema_ticket_card.dart` — 高拟真电影票根（骨白纸质版 `#F2EDE2` / 墨黑典藏版 `#13191B` 切换、左右半圆打孔缺口、虚线撕裂线、竖排条形码、竖排 `REEL · X`、`-12°` 朱红邮戳印章、四芒星评分）
-  * `lib/features/reviews/presentation/widgets/ticket_composer_dialog.dart` — 印制/编辑/软删除票根弹窗，选择作品自动带入观影起止日期与累计耗时，并列出本片快门时间戳笔记支持一键 `[HH:mm:ss]` 引用插入
-  * `lib/features/reviews/presentation/reviews_screen.dart` — 剧场票根册（骨白/墨黑筛选、单手快速翻面、iPad 横屏双列排布）；`ReelShell` 已正式接入 `StatsScreen` 与 `ReviewsScreen`（并清理旧占位页）
+  * `lib/features/reviews/presentation/widgets/ticket_composer_dialog.dart` — 印制/编辑/软删除票根弹窗，选择作品自动带入观影起止日期与累计耗时，支持一键 `[HH:mm:ss]` 引用快门笔记，保存/软删除后自动触发静默 VPS 增量推送
+  * `lib/features/reviews/presentation/reviews_screen.dart` — 剧场票根册（骨白/墨黑筛选、单手快速翻面、iPad 横屏双列排布）
   * `ReviewDao.getActiveReviews()` — 新增一次性查询方法供 `FutureProvider` 与测试安全读取
 
-### ✅ 自动化测试覆盖（31/31 全部通过）
+### ✅ 阶段 5：影库完整 UI、元数据/开源源双轨、设置页补全、个人 VPS 同步服务与 CI 自动打包
+
+* **新增依赖**
+  * `dio`、`html`、`xpath_selector_html_parser`、`xml`、`flutter_inappwebview`
+* **影库完整 UI 与手动补录（对齐 `docs/prototype.html` 5.2 与 2914–2943，零装饰序号）**
+  * `lib/features/library/providers/library_providers.dart` — 分区筛选、关键词检索、本周追更日历、猜你喜欢计算与在线双轨检索控制器
+  * `lib/features/library/presentation/library_screen.dart` — 内嵌在内容流中的轻量工具条（检索框 + 在线检索触发 + `源·N` 入口 + `+ 补录`）、本周追更日历横滑条、分区切换（全部/日漫/美漫/国产剧/电影）、`✦ FOR YOU` 猜你喜欢推荐条、2:3 海报网格（手机 2 列 / iPad 4 列，长按支持改状态、直链检索与网页嗅探）
+  * `lib/features/library/presentation/widgets/manual_log_dialog.dart` — 场记板手动补录弹窗（支持选择现有剧目或新建片名入库，写入 `isManual: true` 场次并触发静默 VPS 推送）
+  * `lib/features/library/presentation/widgets/library_online_results_panel.dart` — 在线 TMDB/Bangumi 元数据一键入库与开源影视源直链/嗅探结果面板
+* **TMDB / Bangumi 元数据与开源影视源双轨**
+  * `lib/features/library/services/metadata_models.dart`、`metadata_service.dart` — Bangumi API v0 与 TMDB API v3 并发检索、分区归一化、`computeRecommendation` 关联推荐与离线本地回退
+  * `lib/features/sources/models/source_models.dart`、`services/rule_source_parser.dart` — 开源规则解析引擎（兼容 TVBox/MacCMS JSON API 规则与 Kazumi 风格 HTML XPath 规则及内联直链提取）
+  * `lib/features/sources/services/webdav_source_client.dart` — WebDAV `PROPFIND` (Depth: 1) 与 `207 Multi-Status` XML 解析、Basic Auth 认证与视频文件过滤
+  * `lib/features/sources/services/stream_url_sniffer.dart`、`presentation/webview_sniffer_screen.dart` — 纯 Dart 媒体流 URL 识别提取器与 `flutter_inappwebview` 网页直连/前端 fetch+XHR+video 嗅探兜底页（捕获直链一键交由 `media_kit` 播放）
+  * `lib/features/sources/services/source_aggregator_service.dart` — 并发聚合全部已启用源检索 + 真实 HTTP 测速并按延迟自动重排 `video_sources.priority`
+* **设置页补全与本地 JSON / CSV 导出**
+  * `lib/features/settings/presentation/settings_screen.dart`（移除旧占位页）— iPad 双列 / 手机单列布局：外观与日夜三色系、10 枚片名徽标实时预览图鉴、VPS 私有云同步状态与一键校验同步、本地 JSON 完整备份与 UTF-8 BOM CSV 场次日志一键导出、开源影视源增删改查/启停切换与一键全源测速
+  * `lib/features/settings/presentation/widgets/vps_config_dialog.dart`、`source_editor_dialog.dart` — VPS Endpoint / `X-ReelLog-Token` / TMDB Key / Bangumi Token 配置弹窗与多类型影视源编辑器
+  * `lib/features/settings/services/data_export_service.dart` — 全表 JSON 备份与 UTF-8 BOM CSV 导出服务（自动剔除本地截图绝对路径）
+* **个人 VPS 极简同步服务端 + 客户端增量同步队列**
+  * `server/app.py`、`requirements.txt`、`Dockerfile`、`docker-compose.yml`、`nginx.conf.example`、`README.md`、`test_sync_server.py` — 基于 FastAPI + SQLite 实现 `X-ReelLog-Token` 鉴权、`/health`、`/api/sync/version`、`/api/sync/pull?since_version=N`、`/api/sync/push`（`watch_sessions` 严格 `INSERT OR IGNORE`，其余表按 `updated_at` 较新者覆盖，`snapshot_path` 永不同步）
+  * `lib/features/sync/models/vps_sync_config.dart`、`services/sync_queue_storage.dart`、`services/vps_sync_service.dart`、`providers/sync_providers.dart` — 客户端冷启动/切回前台极速校验、退出播放页/保存影评/手动补录/切后台（`AppLifecycleState.paused`）静默推送，断网时持久入队并在联网后自动补传
+* **GitHub Actions 自动验证与双端打包**
+  * `.github/workflows/build.yml` — 自动执行 `flutter analyze`、`flutter test` 与 VPS 服务端端到端测试；推送至 `main` 或打 `v*` 标签自动构建 Android Release APK（通用包 + arm64-v8a）与 iPad / iOS 无签名 `.ipa`（适用于 AltStore / SideStore / TrollStore 自签安装），打 `v*` 标签自动发布 GitHub Release
+
+---
+
+### ✅ 自动化测试覆盖（Flutter 41/41 + VPS 服务端 E2E 全部通过）
 * `test/theme/reel_palette_test.dart`（7 项）：6 套 `prototype.html` 色板校验、`lerp`、5×4 滤镜矩阵、10 枚徽标 SVG、`AppearanceController` 持久化
 * `test/db/app_database_test.dart`（9 项）：5 张表 CRUD、`watch_sessions` `INSERT OR IGNORE` 防覆盖、`upsertIfNewer` 时间戳冲突解决、`StatsDao` 全部 9 类聚合查询
 * `test/widget_test.dart`（2 项）：手机 `390×844` 底栏 + 胶卷箭头切换 + 设置页切日间钴蓝；iPad `1024×768` 左侧导轨 + 胶卷横向拖拽
@@ -143,26 +168,23 @@
 * `test/player/player_flow_widget_test.dart`（3 项）：自动场记板 -> 播放页计时/暂停/倍速/无缝切源保留进度/快门笔记/归档全链路；手动打板模式等待下滑合板入画；下次启动自动弹出防睡着核对弹窗并修正 `watch_sessions`
 * `test/stats/stats_dashboard_test.dart`（4 项）：`StatsLayoutController` 隐藏/拖拽排序持久化、30 枚徽章目录与实时 DB 解锁评估（含 03:33 隐藏成就）、手机端统计看板切换维度/徽章详情/隐藏揭晓/板块管理、iPad 横屏双列看板
 * `test/reviews/reviews_ticket_test.dart`（2 项）：骨白/墨黑实体票根渲染与切换、印制票根自动带入观影汇总与一键引用快门笔记、软删除归档、iPad 横屏双列票根册
+* `test/library/metadata_and_sources_test.dart`（6 项）：Bangumi + TMDB 并发元数据检索与分类归一化、本地高时长猜你喜欢回退、TVBox JSON API 与 Kazumi HTML XPath 规则解析、WebDAV `207 Multi-Status` XML 解析与鉴权、`StreamUrlSniffer` 直链嗅探与广告过滤、`SourceAggregatorService` 一键全源测速与优先级自动排序
+* `test/sync/vps_sync_and_export_test.dart`（2 项）：VPS 断网入队与恢复自动增量拉取/推送（校验 `X-ReelLog-Token`、验证 `snapshot_path` 不上传）、本地全量 JSON 备份与 UTF-8 BOM CSV 场次导出落盘校验
+* `test/library/library_and_settings_widget_test.dart`（2 项）：手机端影库（内嵌工具条、追更日历、分区筛选、猜你喜欢、2:3 网格、场记板手动补录落库、Bangumi 在线检索与一键入库）；iPad 横屏设置页（VPS 配置与同步递增至 `v.5`、JSON/CSV 文件导出、一键全源测速）
+* `server/test_sync_server.py`（1 项全链路 HTTP + SQLite E2E）：`401` 鉴权拦截、初始版本号校验、5 表推送、重复 `watch_sessions` 严格忽略、旧时间戳 `media_items` 不覆盖、新时间戳增量拉取校验
 
 ---
 
-## 四、后续待办路线与阶段 5 交接入口
+## 四、部署与日常使用速查
 
-### ⏭️ 下一步：阶段 5（影库完整 UI + 元数据/开源源双轨 + 个人 VPS 同步 + CI 自动打包）
-1. **接入点位置**：
-   * 影库页替换 `lib/features/library/presentation/library_placeholder_screen.dart`（并在 `ReelShell` 接入），点击任意剧目可直接调用 `ReelPlaybackLauncher.launch(...)` 进入场记板与播放页。
-   * 设置页完善 `lib/features/settings/presentation/settings_placeholder_screen.dart`（补全开源影视源管理/一键测速、VPS 同步地址与 `X-ReelLog-Token` 配置、本地 JSON/CSV 一键导出）。
-2. **阶段 5 核心交付项**：
-   * **影库完整 UI**（视觉对齐 `docs/prototype.html`）：内嵌在内容流中的轻量工具条（全局搜索框、影视源状态入口、手动场记板补录弹窗）、分区切换（日漫/美漫/国产剧/电影）、本周追更日历、猜你喜欢、透气极简 2:3 海报网格（手机 2 列 / iPad 4 列）。
-   * **元数据与开源影视源双轨**：TMDB / Bangumi 元数据检索服务（`dio`）；规则解析源（JSON/XPath 并发解析 `m3u8`/`mp4` 直链）+ `flutter_inappwebview` 嗅探兜底 + WebDAV 挂载。
-   * **个人 VPS 极简同步服务与客户端增量同步队列**：`server/` 目录提供 Go 或 FastAPI + SQLite + `Dockerfile` + `docker-compose.yml`（严格按 SPEC 4.3 实现 `X-ReelLog-Token` 校验、`/api/sync/version`、`/api/sync/pull`、`/api/sync/push`）；客户端实现断网队列与后台/归档静默推送。
-   * **数据导出与 CI 自动打包**：本地 JSON / CSV 一键导出；`.github/workflows/build.yml` 配置 Android APK 与 iPad IPA 自动构建流水线。
+1. **启动个人 VPS 同步服务**：
+   ```bash
+   cd server
+   export REELLOG_API_TOKEN="替换为你的个人随机密钥"
+   docker compose up -d --build
+   ```
+   配合 `server/nginx.conf.example` 反代 HTTPS 后，在 App「暗房设置 → VPS 私有云同步 → 配置」中填入 Endpoint 与 Token 即可自动双端增量同步。
+2. **自动构建安装包**：
+   * 推送至 `main` 后，可在 GitHub Actions `ReelLog CI & Release Build` 下载 `reellog-android-apk` 与 `reellog-ipad-ipa` 构建产物；
+   * 推送版本标签（如 `git tag v1.0.0 && git push origin v1.0.0`）将自动创建 GitHub Release 并附带 APK 与 IPA。
 
----
-
-## 五、新会话开场交接提示词（可直接复制）
-
-```text
-请先阅读 docs/WORKLOG.md、docs/SPEC.md 和 docs/prototype.html（注意：UI 与配色如有冲突，以最终版 docs/prototype.html 为准）。
-目前阶段 1～4 已全部完成且全部测试通过。请按阶段 5 的要求继续开发：完成影库完整 UI（内嵌搜索/源状态/手动补录工具条、本周追更日历、猜你喜欢、2:3 海报网格）、TMDB/Bangumi 元数据与开源影视源双轨（规则解析/WebDAV/嗅探）、设置页补全（源测速、VPS 同步配置、JSON/CSV 导出）、个人 VPS 同步服务端（FastAPI/Go + SQLite + Docker Compose）及 GitHub Actions 自动打包配置，完成后运行 flutter analyze 和 flutter test 验证，并更新 docs/WORKLOG.md 后提交推送到 main。
-```

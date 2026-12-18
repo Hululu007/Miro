@@ -1,0 +1,208 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../data/db/app_database.dart';
+import '../../../data/db/db_provider.dart';
+import '../../../data/db/models/db_enums.dart';
+import '../../sources/models/source_models.dart';
+import '../../sync/providers/sync_providers.dart';
+import '../services/metadata_models.dart';
+
+/// 影库筛选分区状态（全部 / 日漫 / 美漫 / 国产剧 / 电影）
+final libraryCategoryProvider =
+    NotifierProvider<LibraryCategoryNotifier, String>(
+      LibraryCategoryNotifier.new,
+    );
+
+class LibraryCategoryNotifier extends Notifier<String> {
+  @override
+  String build() => '全部';
+
+  void select(String category) {
+    if (state != category) state = category;
+  }
+}
+
+/// 影库搜索关键词状态
+final libraryQueryProvider = NotifierProvider<LibraryQueryNotifier, String>(
+  LibraryQueryNotifier.new,
+);
+
+class LibraryQueryNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void update(String value) {
+    if (state != value) state = value;
+  }
+
+  void clear() {
+    if (state.isNotEmpty) state = '';
+  }
+}
+
+/// 全部馆藏剧目实时流（供追更日历、手动补录下拉与猜你喜欢使用）
+final allLibraryMediaProvider = StreamProvider<List<MediaItem>>((ref) {
+  return ref.watch(mediaDaoProvider).watchAll();
+});
+
+/// 按分区与搜索词实时筛选后的馆藏剧目列表
+final filteredLibraryMediaProvider = StreamProvider<List<MediaItem>>((ref) {
+  final category = ref.watch(libraryCategoryProvider);
+  final query = ref.watch(libraryQueryProvider);
+  return ref.watch(mediaDaoProvider).watchLibrary(
+        category: category,
+        query: query,
+      );
+});
+
+/// 本周追更日历（筛选带 airWeekday 的剧目，按周一..周日排序）
+final weeklyAiringProvider = Provider<List<MediaItem>>((ref) {
+  final all = ref.watch(allLibraryMediaProvider).value ?? const <MediaItem>[];
+  final airing = all.where((m) => m.airWeekday != null).toList();
+  airing.sort((a, b) {
+    final cmp = (a.airWeekday ?? 8).compareTo(b.airWeekday ?? 8);
+    if (cmp != 0) return cmp;
+    return b.updatedAt.compareTo(a.updatedAt);
+  });
+  return airing;
+});
+
+/// 已启用的影视源数量（供影库工具条 `源·N` 状态指示）
+final videoSourcesStreamProvider = StreamProvider<List<VideoSource>>((ref) {
+  return ref.watch(sourceDaoProvider).watchAll();
+});
+
+/// 猜你喜欢推荐（结合本地 SQLite 高时长/高分数据计算，遵循无 watch().first 原则）
+final libraryRecommendationProvider =
+    FutureProvider<LibraryRecommendation?>((ref) async {
+      final db = ref.watch(appDatabaseProvider);
+      // 监听库变化以便增删剧目后自动刷新
+      final library = ref.watch(allLibraryMediaProvider).value ??
+          await db.select(db.mediaItems).get();
+      if (library.isEmpty) return null;
+
+      final sessions = await db.sessionDao.getInRange();
+      final reviews = await db.reviewDao.getActiveReviews();
+
+      final durationByMedia = <String, int>{};
+      for (final s in sessions) {
+        durationByMedia[s.mediaId] =
+            (durationByMedia[s.mediaId] ?? 0) + s.wallDurationSec;
+      }
+
+      final ratingByMedia = <String, double>{};
+      for (final r in reviews) {
+        final prev = ratingByMedia[r.mediaId];
+        if (prev == null || r.rating > prev) {
+          ratingByMedia[r.mediaId] = r.rating;
+        }
+      }
+
+      final metaService = ref.watch(metadataServiceProvider);
+      return metaService.computeRecommendation(
+        library: library,
+        durationByMediaId: durationByMedia,
+        ratingByMediaId: ratingByMedia,
+        allowRemote: false,
+      );
+    });
+
+/// 在线元数据 + 开源影视源双轨搜索状态
+class LibraryOnlineSearchState {
+  const LibraryOnlineSearchState({
+    this.query = '',
+    this.loading = false,
+    this.metadataHits = const <MetadataCandidate>[],
+    this.sourceHits = const <SourceSearchResult>[],
+    this.error,
+  });
+
+  final String query;
+  final bool loading;
+  final List<MetadataCandidate> metadataHits;
+  final List<SourceSearchResult> sourceHits;
+  final String? error;
+
+  bool get hasSession => query.isNotEmpty;
+}
+
+final libraryOnlineSearchProvider =
+    NotifierProvider<LibraryOnlineSearchController, LibraryOnlineSearchState>(
+      LibraryOnlineSearchController.new,
+    );
+
+class LibraryOnlineSearchController extends Notifier<LibraryOnlineSearchState> {
+  @override
+  LibraryOnlineSearchState build() => const LibraryOnlineSearchState();
+
+  Future<void> searchOnline(String rawQuery) async {
+    final q = rawQuery.trim();
+    if (q.isEmpty) {
+      clear();
+      return;
+    }
+
+    state = LibraryOnlineSearchState(query: q, loading: true);
+    try {
+      final metaService = ref.read(metadataServiceProvider);
+      final sourceAggregator = ref.read(sourceAggregatorProvider);
+      final category = ref.read(libraryCategoryProvider);
+
+      final results = await Future.wait<Object>(<Future<Object>>[
+        metaService.search(q, categoryFilter: category),
+        sourceAggregator.searchAllEnabled(q),
+      ]);
+
+      final metaHits = results[0] as List<MetadataCandidate>;
+      final srcHits = results[1] as List<SourceSearchResult>;
+
+      state = LibraryOnlineSearchState(
+        query: q,
+        loading: false,
+        metadataHits: metaHits,
+        sourceHits: srcHits,
+      );
+    } catch (err) {
+      state = LibraryOnlineSearchState(
+        query: q,
+        loading: false,
+        error: '在线检索失败：$err',
+      );
+    }
+  }
+
+  void clear() {
+    state = const LibraryOnlineSearchState();
+  }
+}
+
+/// 周几标签格式化（周一..周日）
+String weekdayShortLabel(int weekday) {
+  switch (weekday) {
+    case 1:
+      return '周一';
+    case 2:
+      return '周二';
+    case 3:
+      return '周三';
+    case 4:
+      return '周四';
+    case 5:
+      return '周五';
+    case 6:
+      return '周六';
+    case 7:
+      return '周日';
+    default:
+      return '连载';
+  }
+}
+
+/// 影库分区选项卡清单
+const List<String> libraryFilterCategories = <String>[
+  '全部',
+  MediaCategories.animeJp,
+  MediaCategories.animeUs,
+  MediaCategories.dramaCn,
+  MediaCategories.movie,
+];

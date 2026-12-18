@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,7 @@ import '../../../../core/widgets/reel_star.dart';
 import '../../../../data/db/app_database.dart';
 import '../../../../data/db/db_provider.dart';
 import '../../../../data/db/models/db_enums.dart';
+import '../../../sync/providers/sync_providers.dart';
 import '../../providers/reviews_providers.dart';
 
 /// 印制/编辑剧场票根弹窗
@@ -106,6 +109,11 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
         updatedAt: DateTime.now().toUtc(),
       ),
     );
+    unawaited(
+      ref
+          .read(vpsSyncControllerProvider.notifier)
+          .markDirtyAndSilentPush('review_upsert_$reviewId'),
+    );
     if (mounted) {
       Navigator.of(context).pop(true);
     }
@@ -116,6 +124,11 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
     if (existing == null || _saving) return;
     setState(() => _saving = true);
     await ref.read(reviewDaoProvider).softDelete(existing.reviewId);
+    unawaited(
+      ref
+          .read(vpsSyncControllerProvider.notifier)
+          .markDirtyAndSilentPush('review_delete_${existing.reviewId}'),
+    );
     if (mounted) {
       Navigator.of(context).pop(true);
     }

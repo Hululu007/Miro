@@ -1,0 +1,1029 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/reel_shell.dart';
+import '../../../core/constants/reel_emblems.dart';
+import '../../../core/theme/reel_palette.dart';
+import '../../../core/theme/theme_controller.dart';
+import '../../../core/widgets/print_poster_art.dart';
+import '../../../core/widgets/reel_star.dart';
+import '../../../data/db/app_database.dart';
+import '../../../data/db/db_provider.dart';
+import '../../../data/db/models/db_enums.dart';
+import '../../../data/db/models/media_meta.dart';
+import '../../home/providers/home_providers.dart';
+import '../../player/presentation/reel_playback_launcher.dart';
+import '../../sources/models/source_models.dart';
+import '../../sources/presentation/webview_sniffer_screen.dart';
+import '../../sync/providers/sync_providers.dart';
+import '../providers/library_providers.dart';
+import '../services/metadata_models.dart';
+import 'widgets/library_online_results_panel.dart';
+import 'widgets/manual_log_dialog.dart';
+
+/// 私人影库页（视觉严格对齐 docs/prototype.html 5.2，零装饰数字序号）
+///
+/// 结构：
+/// - 页头（ARCHIVE · 私人影库 / 馆藏剧目 / `✦ N 部`）
+/// - 内嵌轻量工具条（检索输入框 + 在线检索触发 + `源·N` 入口 + `+ 补录` 场记板）
+/// - 可展开的在线双轨检索面板（TMDB/Bangumi 元数据入库 + 规则源/WebDAV/嗅探直链）
+/// - 本周追更日历横滑条（WEEKLY AIRING）
+/// - 分区筛选条（全部 / 日漫 / 美漫 / 国产剧 / 电影）
+/// - 猜你喜欢推荐条（FOR YOU）
+/// - 透气极简 2:3 竖版电影海报网格（手机 2 列 / iPad 4 列）
+class LibraryScreen extends ConsumerStatefulWidget {
+  const LibraryScreen({super.key});
+
+  @override
+  ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends ConsumerState<LibraryScreen> {
+  late final TextEditingController _searchController;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _showPrintToast(String message) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null || !messenger.mounted) return;
+    final palette = context.reelPalette;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: palette.ink,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.zero,
+            side: BorderSide(color: palette.accent, width: 1.2),
+          ),
+          duration: const Duration(seconds: 3),
+          content: Row(
+            children: <Widget>[
+              ReelStar(size: 11, color: palette.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    color: palette.paper,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openManualLog(List<MediaItem> allMedia) async {
+    final result = await ManualLogDialog.show(
+      context: context,
+      mediaItems: allMedia,
+    );
+    if (result != null && mounted) {
+      _showPrintToast(
+        '已补录《${result.mediaTitle}》${result.episodeLabel} · ${result.minutes}m',
+      );
+    }
+  }
+
+  Future<void> _importMetadataCandidate(MetadataCandidate candidate) async {
+    await ref.read(mediaDaoProvider).upsertMedia(
+          candidate.toMediaCompanion(status: MediaStatus.wishlist),
+        );
+    unawaited(
+      ref
+          .read(vpsSyncControllerProvider.notifier)
+          .markDirtyAndSilentPush('import_meta_${candidate.externalId}'),
+    );
+    if (mounted) {
+      _showPrintToast('已将《${candidate.title}》收入私人影库');
+    }
+  }
+
+  Future<void> _playRecommendation(LibraryRecommendation rec) async {
+    if (rec.localMedia != null) {
+      await ReelPlaybackLauncher.launch(
+        context: context,
+        ref: ref,
+        item: rec.localMedia!,
+      );
+      return;
+    }
+    final remote = rec.remoteCandidate;
+    if (remote == null) return;
+    await _importMetadataCandidate(remote);
+    final saved = await ref.read(mediaDaoProvider).getById(remote.externalId);
+    if (saved != null && mounted) {
+      await ReelPlaybackLauncher.launch(
+        context: context,
+        ref: ref,
+        item: saved,
+      );
+    }
+  }
+
+  Future<void> _playSourceHit(
+    SourceSearchResult hit,
+    List<MediaItem> allMedia,
+  ) async {
+    final matched = allMedia.where((m) => m.title.contains(hit.title)).firstOrNull;
+    MediaItem target;
+    if (matched != null) {
+      target = matched;
+    } else {
+      final now = DateTime.now().toUtc();
+      final id = 'src_${hit.sourceId}_${hit.title.hashCode.abs()}';
+      await ref.read(mediaDaoProvider).upsertMedia(
+        MediaItemsCompanion.insert(
+          id: id,
+          title: hit.title,
+          category: MediaCategories.animeJp,
+          status: Value(MediaStatus.watching.dbValue),
+          totalEpisodes: const Value(1),
+          currentEpisode: const Value(1),
+          currentEpTitle: Value(hit.episodeLabel),
+          metaJson: Value(
+            MediaMeta(
+              year: now.year.toString(),
+              emblemId: ReelEmblems.forSeed(hit.title).id,
+              epLabel: hit.episodeLabel,
+            ).toJsonString(),
+          ),
+          updatedAt: now,
+        ),
+      );
+      target = (await ref.read(mediaDaoProvider).getById(id))!;
+    }
+    if (!mounted) return;
+    await ReelPlaybackLauncher.launch(
+      context: context,
+      ref: ref,
+      item: target,
+      initialStreamUrl: hit.streamUrl,
+    );
+  }
+
+  Future<void> _sniffSourceHit(
+    SourceSearchResult hit,
+    List<MediaItem> allMedia,
+  ) async {
+    final capturedUrl = await WebViewSnifferScreen.open(
+      context: context,
+      initialUrl: hit.pageUrl ?? 'https://example.com',
+      title: hit.title,
+    );
+    if (capturedUrl == null || !mounted) return;
+    await _playSourceHit(
+      SourceSearchResult(
+        sourceId: hit.sourceId,
+        sourceName: hit.sourceName,
+        sourceType: hit.sourceType,
+        title: hit.title,
+        episodeLabel: '嗅探直链',
+        streamUrl: capturedUrl,
+      ),
+      allMedia,
+    );
+  }
+
+  Future<void> _showMediaQuickActions(MediaItem item) async {
+    final palette = context.reelPalette;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(color: palette.borderStrong, width: 1.5),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  'ARCHIVE ACTION · ${item.title}',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: palette.bronze,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: MediaStatus.values.map((st) {
+                    final active = MediaStatus.fromDb(item.status) == st;
+                    return GestureDetector(
+                      onTap: () => Navigator.of(ctx).pop('status:${st.dbValue}'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: active ? palette.accent : palette.bg,
+                          border: Border.all(
+                            color: active
+                                ? palette.accent
+                                : palette.borderStrong,
+                          ),
+                        ),
+                        child: Text(
+                          st.label,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: active
+                                ? const Color(0xFFEAE5DA)
+                                : palette.text,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(growable: false),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.of(ctx).pop('search_sources'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: palette.borderStrong),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '检索本片直链源',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              color: palette.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.of(ctx).pop('open_sniffer'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          color: palette.accent,
+                          alignment: Alignment.center,
+                          child: const Text(
+                            '打开网页嗅探 ↗',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFEAE5DA),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (action == null || !mounted) return;
+    if (action.startsWith('status:')) {
+      final statusVal = MediaStatus.fromDb(action.substring('status:'.length));
+      await ref.read(mediaDaoProvider).updatePlaybackProgress(
+            mediaId: item.id,
+            currentEpisode: item.currentEpisode,
+            lastPositionSec: item.lastPositionSec,
+            status: statusVal,
+          );
+      unawaited(
+        ref
+            .read(vpsSyncControllerProvider.notifier)
+            .markDirtyAndSilentPush('media_status_${item.id}'),
+      );
+      if (mounted) {
+        _showPrintToast('《${item.title}》状态已更新为「${statusVal.label}」');
+      }
+    } else if (action == 'search_sources') {
+      _searchController.text = item.title;
+      ref.read(libraryQueryProvider.notifier).update(item.title);
+      await ref
+          .read(libraryOnlineSearchProvider.notifier)
+          .searchOnline(item.title);
+    } else if (action == 'open_sniffer') {
+      final url = await WebViewSnifferScreen.open(
+        context: context,
+        initialUrl: 'https://www.google.com/search?q=${Uri.encodeQueryComponent(item.title)}',
+        title: item.title,
+      );
+      if (url != null && mounted) {
+        await ReelPlaybackLauncher.launch(
+          context: context,
+          ref: ref,
+          item: item,
+          initialStreamUrl: url,
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.reelPalette;
+    final appearance = ref.watch(appearanceControllerProvider);
+    final selectedCat = ref.watch(libraryCategoryProvider);
+    final query = ref.watch(libraryQueryProvider);
+    final allMedia =
+        ref.watch(allLibraryMediaProvider).value ?? const <MediaItem>[];
+    final filteredMedia =
+        ref.watch(filteredLibraryMediaProvider).value ?? const <MediaItem>[];
+    final airingList = ref.watch(weeklyAiringProvider);
+    final sources =
+        ref.watch(videoSourcesStreamProvider).value ?? const <VideoSource>[];
+    final activeSourceCount = sources.where((s) => s.enabled).length;
+    final recommendation = ref.watch(libraryRecommendationProvider).value;
+    final onlineState = ref.watch(libraryOnlineSearchProvider);
+
+    final isWide = MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
+    final gridColumns = isWide ? 4 : 2;
+    final existingIds = allMedia.map((m) => m.id).toSet();
+
+    return SafeArea(
+      bottom: false,
+      child: CustomScrollView(
+        key: const Key('library-scroll-view'),
+        slivers: <Widget>[
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate(<Widget>[
+                // 1. 页头（与 prototype.html 一致，无装饰序号）
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'ARCHIVE · 私人影库',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10,
+                              letterSpacing: 1.5,
+                              color: palette.bronze,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '馆藏剧目',
+                            style: TextStyle(
+                              fontFamily: 'serif',
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              color: palette.text,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ReelIndexBox(text: '✦ ${filteredMedia.length} 部'),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // 2. 内嵌轻量工具条（全局搜索框 / 源状态入口 / + 补录）
+                Container(
+                  key: const Key('library-wire-toolbar'),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    border: Border.all(color: palette.borderStrong, width: 1.5),
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Expanded(
+                          child: Row(
+                            children: <Widget>[
+                              Padding(
+                                padding: const EdgeInsets.only(left: 10, right: 6),
+                                child: Text(
+                                  '⌕',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 13,
+                                    color: palette.accent,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: TextField(
+                                  key: const Key('library-search-input'),
+                                  controller: _searchController,
+                                  onChanged: (val) {
+                                    ref
+                                        .read(libraryQueryProvider.notifier)
+                                        .update(val);
+                                    if (val.trim().isEmpty &&
+                                        onlineState.hasSession) {
+                                      ref
+                                          .read(
+                                            libraryOnlineSearchProvider
+                                                .notifier,
+                                          )
+                                          .clear();
+                                    }
+                                  },
+                                  onSubmitted: (val) => ref
+                                      .read(
+                                        libraryOnlineSearchProvider.notifier,
+                                      )
+                                      .searchOnline(val),
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 12,
+                                    color: palette.text,
+                                  ),
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    border: InputBorder.none,
+                                    hintText: '检索片名或分区...',
+                                    hintStyle: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 11.5,
+                                      color: palette.textMuted,
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (query.trim().isNotEmpty)
+                                GestureDetector(
+                                  key: const Key('library-online-search-btn'),
+                                  onTap: () => ref
+                                      .read(
+                                        libraryOnlineSearchProvider.notifier,
+                                      )
+                                      .searchOnline(query),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 6,
+                                    ),
+                                    child: Text(
+                                      '在线',
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: palette.accent,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        // 影视源状态按钮（点击前往设置页管理源）
+                        GestureDetector(
+                          key: const Key('library-source-status-btn'),
+                          onTap: () => ref
+                              .read(activeTabProvider.notifier)
+                              .select(ReelTab.settings),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              border: Border(
+                                left: BorderSide(
+                                  color: palette.borderStrong,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              '源·$activeSourceCount',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                color: palette.text,
+                              ),
+                            ),
+                          ),
+                        ),
+                        // 手动场记板补录按钮
+                        GestureDetector(
+                          key: const Key('library-manual-log-btn'),
+                          onTap: () => _openManualLog(allMedia),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: palette.accent,
+                              border: Border(
+                                left: BorderSide(
+                                  color: palette.borderStrong,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            child: const Text(
+                              '+ 补录',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFEAE5DA),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 在线元数据 + 开源影视源检索展开区
+                if (onlineState.hasSession) ...<Widget>[
+                  const SizedBox(height: 12),
+                  LibraryOnlineResultsPanel(
+                    state: onlineState,
+                    existingMediaIds: existingIds,
+                    onClose: () => ref
+                        .read(libraryOnlineSearchProvider.notifier)
+                        .clear(),
+                    onImportMetadata: _importMetadataCandidate,
+                    onPlaySourceHit: (hit) => _playSourceHit(hit, allMedia),
+                    onSniffSourceHit: (hit) => _sniffSourceHit(hit, allMedia),
+                  ),
+                ],
+
+                // 3. 本周追更日历条
+                if (airingList.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 16),
+                  Text(
+                    'WEEKLY AIRING · 本周追更日历',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                      letterSpacing: 1.2,
+                      color: palette.bronze,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    key: const Key('library-airing-strip'),
+                    height: 52,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: airingList.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, idx) {
+                        final item = airingList[idx];
+                        final meta = MediaMeta.parse(item.metaJson);
+                        return GestureDetector(
+                          key: Key('airing-pill-${item.id}'),
+                          onTap: () => ReelPlaybackLauncher.launch(
+                            context: context,
+                            ref: ref,
+                            item: item,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.surface,
+                              border: Border.all(color: palette.line),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 2,
+                                  ),
+                                  color: palette.accent,
+                                  child: Text(
+                                    weekdayShortLabel(item.airWeekday ?? 1),
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFEAE5DA),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      item.title,
+                                      style: TextStyle(
+                                        fontFamily: 'serif',
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: palette.text,
+                                      ),
+                                    ),
+                                    Text(
+                                      meta.resolveEpisodeBadge(
+                                        item.currentEpisode,
+                                      ),
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 9,
+                                        color: palette.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+
+                // 4. 分区筛选条
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 30,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: libraryFilterCategories.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    itemBuilder: (context, idx) {
+                      final cat = libraryFilterCategories[idx];
+                      final active = cat == selectedCat;
+                      return GestureDetector(
+                        key: Key('library-cat-$cat'),
+                        onTap: () => ref
+                            .read(libraryCategoryProvider.notifier)
+                            .select(cat),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: active ? palette.accent : Colors.transparent,
+                            border: Border.all(
+                              color: active
+                                  ? palette.accent
+                                  : palette.borderStrong,
+                            ),
+                          ),
+                          child: Text(
+                            cat,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              fontWeight:
+                                  active ? FontWeight.w700 : FontWeight.w500,
+                              color: active
+                                  ? const Color(0xFFEAE5DA)
+                                  : palette.text,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+                // 5. 猜你喜欢极简推荐条
+                if (recommendation != null) ...<Widget>[
+                  const SizedBox(height: 14),
+                  Container(
+                    key: const Key('library-for-you-banner'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.surface,
+                      border: Border.all(color: palette.line),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                recommendation.reasonLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 9,
+                                  letterSpacing: 1.0,
+                                  color: palette.accent,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                recommendation.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'serif',
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        GestureDetector(
+                          key: const Key('library-for-you-play'),
+                          onTap: () => _playRecommendation(recommendation),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: palette.accent),
+                            ),
+                            child: Text(
+                              '放映 ▶',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: palette.accent,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 4),
+              ]),
+            ),
+          ),
+
+          // 6. 2:3 海报网格（手机 2 列 / iPad 4 列）
+          if (filteredMedia.isEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
+              sliver: SliverToBoxAdapter(
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    border: Border.all(color: palette.line),
+                  ),
+                  child: Column(
+                    children: <Widget>[
+                      ReelStar(size: 14, color: palette.accent),
+                      const SizedBox(height: 8),
+                      Text(
+                        query.trim().isNotEmpty
+                            ? '本地影库无匹配《$query》'
+                            : '该分区暂无馆藏剧目',
+                        style: TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: palette.text,
+                        ),
+                      ),
+                      if (query.trim().isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 10),
+                        GestureDetector(
+                          onTap: () => ref
+                              .read(libraryOnlineSearchProvider.notifier)
+                              .searchOnline(query),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            color: palette.accent,
+                            child: const Text(
+                              '检索 TMDB / Bangumi 与开源源',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFEAE5DA),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+              sliver: SliverGrid(
+                key: const Key('library-poster-grid'),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: gridColumns,
+                  crossAxisSpacing: isWide ? 16 : 14,
+                  mainAxisSpacing: isWide ? 20 : 18,
+                  // 2:3 海报 + 下方约 44px 片名与分区元信息
+                  childAspectRatio: isWide ? 0.57 : 0.56,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final item = filteredMedia[index];
+                    return _LibraryPosterCard(
+                      item: item,
+                      globalEmblemId: appearance.globalEmblemId,
+                      applyPrintFilter: appearance.posterPrintFilter,
+                      onTap: () => ReelPlaybackLauncher.launch(
+                        context: context,
+                        ref: ref,
+                        item: item,
+                      ),
+                      onLongPress: () => _showMediaQuickActions(item),
+                    );
+                  },
+                  childCount: filteredMedia.length,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LibraryPosterCard extends StatelessWidget {
+  const _LibraryPosterCard({
+    required this.item,
+    required this.globalEmblemId,
+    required this.applyPrintFilter,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final MediaItem item;
+  final String? globalEmblemId;
+  final bool applyPrintFilter;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.reelPalette;
+    final meta = MediaMeta.parse(item.metaJson);
+    final status = MediaStatus.fromDb(item.status);
+    final emblem = globalEmblemId != null
+        ? ReelEmblems.byId(globalEmblemId)
+        : ReelEmblems.byId(meta.emblemId ?? ReelEmblems.forSeed(item.title).id);
+
+    return GestureDetector(
+      key: Key('library-poster-${item.id}'),
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: AspectRatio(
+              aspectRatio: 2 / 3,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0D1113),
+                  border: Border.all(color: palette.borderStrong, width: 1.5),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: palette.shadowHard,
+                      offset: const Offset(3, 3),
+                      blurRadius: 0,
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    PrintPosterArt(
+                      title: item.title,
+                      subtitle: meta.year,
+                      posterUrl: item.posterUrl,
+                      posterKey: meta.posterKey,
+                      applyPrintFilter: applyPrintFilter,
+                    ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        color: palette.accent,
+                        child: Text(
+                          status.label,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFEAE5DA),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              SvgPicture.string(
+                emblem.buildSvg(palette.accent),
+                width: 14,
+                height: 14,
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'serif',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: palette.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${item.category} · ${meta.resolveEpisodeBadge(item.currentEpisode)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 10,
+              color: palette.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

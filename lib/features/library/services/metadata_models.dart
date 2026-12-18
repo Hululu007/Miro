@@ -1,0 +1,112 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:material_ui/material_ui.dart';
+
+import '../../../data/db/app_database.dart';
+import '../../../data/db/models/db_enums.dart';
+import '../../../data/db/models/media_meta.dart';
+
+/// 元数据提供方
+enum MetadataProviderType {
+  bangumi('BGM'),
+  tmdb('TMDB'),
+  local('LOCAL');
+
+  const MetadataProviderType(this.badge);
+  final String badge;
+}
+
+/// 来自 TMDB / Bangumi 的标准化影视元数据候选项
+@immutable
+class MetadataCandidate {
+  const MetadataCandidate({
+    required this.externalId,
+    required this.provider,
+    required this.title,
+    required this.category,
+    this.originalTitle = '',
+    this.year = '',
+    this.posterUrl,
+    this.totalEpisodes = 0,
+    this.overview = '',
+    this.rating,
+    this.airWeekday,
+    this.emblemId = 'star',
+  });
+
+  /// 符合 SPEC 4.1 的规范 ID，例如 `tmdb_tv_1234`、`tmdb_movie_567`、`bgm_400602`
+  final String externalId;
+  final MetadataProviderType provider;
+  final String title;
+  final String originalTitle;
+  final String category;
+  final String year;
+  final String? posterUrl;
+  final int totalEpisodes;
+  final String overview;
+  final double? rating;
+  final int? airWeekday;
+  final String emblemId;
+
+  /// 转换为可直接写入 `media_items` 的 Drift Companion
+  MediaItemsCompanion toMediaCompanion({
+    MediaStatus status = MediaStatus.wishlist,
+  }) {
+    final epLabel = category == MediaCategories.movie
+        ? '正片'
+        : (totalEpisodes > 0 ? 'EP.01' : '未开播');
+    final meta = MediaMeta(
+      year: year,
+      emblemId: emblemId,
+      tintColor: _tintForCategory(category),
+      epLabel: epLabel,
+      playbillTag: '$category · $epLabel',
+    );
+    return MediaItemsCompanion.insert(
+      id: externalId,
+      title: title,
+      category: category,
+      posterUrl: Value(posterUrl),
+      status: Value(status.dbValue),
+      totalEpisodes: Value(totalEpisodes),
+      currentEpisode: Value(category == MediaCategories.movie ? 1 : 0),
+      currentEpTitle: Value(originalTitle.isNotEmpty ? originalTitle : null),
+      lastPositionSec: const Value(0),
+      airWeekday: Value(airWeekday),
+      metaJson: Value(meta.toJsonString()),
+      updatedAt: DateTime.now().toUtc(),
+    );
+  }
+
+  static Color _tintForCategory(String category) {
+    switch (category) {
+      case MediaCategories.animeJp:
+        return const Color(0xFF2E5254);
+      case MediaCategories.animeUs:
+        return const Color(0xFF8A2320);
+      case MediaCategories.dramaCn:
+        return const Color(0xFF9B7438);
+      case MediaCategories.movie:
+        return const Color(0xFFA82820);
+      default:
+        return const Color(0xFF2E5254);
+    }
+  }
+}
+
+/// 影库「猜你喜欢」推荐条目（支持本地高时长/高分回退与远端关联推荐）
+@immutable
+class LibraryRecommendation {
+  const LibraryRecommendation({
+    required this.title,
+    required this.subtitle,
+    required this.reasonLabel,
+    this.localMedia,
+    this.remoteCandidate,
+  });
+
+  final String title;
+  final String subtitle;
+  final String reasonLabel;
+  final MediaItem? localMedia;
+  final MetadataCandidate? remoteCandidate;
+}

@@ -129,4 +129,10 @@ class ReelEmblems {
     final index = mediaId.codeUnits.fold<int>(0, (acc, c) => acc + c) % all.length;
     return all[index];
   }
+
+  /// 按任意种子字符串稳定分配一枚版画徽标
+  static ReelEmblemSpec forSeed(String seed) {
+    final index = seed.codeUnits.fold<int>(0, (acc, c) => acc + c) % all.length;
+    return all[index];
+  }
 }

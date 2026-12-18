@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Python / VPS sync server local runtime data
+__pycache__/
+server/data/
+

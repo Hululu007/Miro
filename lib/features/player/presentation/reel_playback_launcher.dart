@@ -10,6 +10,7 @@ import '../../../core/widgets/reel_star.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/media_meta.dart';
+import '../../sync/providers/sync_providers.dart';
 import 'action_clapper_overlay.dart';
 import 'reel_player_screen.dart';
 
@@ -68,6 +69,13 @@ class ReelPlaybackLauncher {
 
     if (!snapped || routeFuture == null) return null;
     final result = await routeFuture;
+    if (result != null) {
+      unawaited(
+        ref
+            .read(vpsSyncControllerProvider.notifier)
+            .markDirtyAndSilentPush('player_archive_${item.id}'),
+      );
+    }
     if (result != null && messenger != null && messenger.mounted) {
       final elapsedStr = DurationFormatter.formatHms(
         result.totalWallDurationSec,

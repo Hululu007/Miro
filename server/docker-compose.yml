@@ -1,0 +1,20 @@
+services:
+  reellog-sync:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: reellog-sync
+    restart: unless-stopped
+    environment:
+      # 强烈建议在部署前替换为强随机个人密钥（与 App 设置页的 X-ReelLog-Token 保持一致）
+      REELLOG_API_TOKEN: ${REELLOG_API_TOKEN:-change-me-to-your-personal-secret}
+      REELLOG_DB_PATH: /data/reellog_sync.db
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

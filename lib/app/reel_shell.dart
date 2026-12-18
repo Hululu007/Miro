@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,12 +9,13 @@ import '../core/widgets/reel_nav_icons.dart';
 import '../data/db/db_provider.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/home/providers/home_providers.dart';
-import '../features/library/presentation/library_placeholder_screen.dart';
+import '../features/library/presentation/library_screen.dart';
 import '../features/player/engine/sleep_guard_storage.dart';
 import '../features/player/presentation/sleep_guard_dialog.dart';
 import '../features/reviews/presentation/reviews_screen.dart';
-import '../features/settings/presentation/settings_placeholder_screen.dart';
+import '../features/settings/presentation/settings_screen.dart';
 import '../features/stats/presentation/stats_screen.dart';
+import '../features/sync/providers/sync_providers.dart';
 
 /// 放映室 ReelLog 自适应主壳层
 ///
@@ -37,6 +40,9 @@ class _ReelShellState extends ConsumerState<ReelShell>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkPendingSleepGuard();
+      unawaited(
+        ref.read(vpsSyncControllerProvider.notifier).checkOnLaunchOrResume(),
+      );
     });
   }
 
@@ -50,6 +56,13 @@ class _ReelShellState extends ConsumerState<ReelShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkPendingSleepGuard();
+      unawaited(
+        ref.read(vpsSyncControllerProvider.notifier).checkOnLaunchOrResume(),
+      );
+    } else if (state == AppLifecycleState.paused) {
+      unawaited(
+        ref.read(vpsSyncControllerProvider.notifier).syncOnBackground(),
+      );
     }
   }
 
@@ -81,10 +94,10 @@ class _ReelShellState extends ConsumerState<ReelShell>
 
     final pages = const <Widget>[
       HomeScreen(),
-      LibraryPlaceholderScreen(),
+      LibraryScreen(),
       StatsScreen(),
       ReviewsScreen(),
-      SettingsPlaceholderScreen(),
+      SettingsScreen(),
     ];
 
     final viewport = ColoredBox(

@@ -46,6 +46,11 @@ dependencies:
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
+  dio: ^5.11.1
+  html: ^0.15.8
+  xpath_selector_html_parser: ^3.0.1
+  xml: ^7.0.1
+  flutter_inappwebview: ^6.1.5
 
 dev_dependencies:
   flutter_test:
