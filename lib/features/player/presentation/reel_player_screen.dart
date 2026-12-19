@@ -100,6 +100,8 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
   bool _notesExpanded = false;
   bool _sleepDialogOpen = false;
   bool _fullscreen = false;
+  bool _fsControlsVisible = true;
+  Timer? _fsHideTimer;
   int _speedIndex = 0;
 
   @override
@@ -206,17 +208,37 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
     final next = !_fullscreen;
     setState(() => _fullscreen = next);
     if (next) {
+      _fsControlsVisible = true;
+      _startFsHideTimer();
       await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
         DeviceOrientation.landscapeLeft,
         DeviceOrientation.landscapeRight,
       ]);
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     } else {
+      _fsHideTimer?.cancel();
       await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
         DeviceOrientation.portraitUp,
       ]);
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
+  }
+
+  void _startFsHideTimer() {
+    _fsHideTimer?.cancel();
+    _fsHideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && _fullscreen) {
+        setState(() => _fsControlsVisible = false);
+      }
+    });
+  }
+
+  /// 全屏下点一下：控件显示/隐藏切换（像普通播放器）
+  void _onFsTap() {
+    _onUserTouch();
+    final nextVisible = !_fsControlsVisible;
+    setState(() => _fsControlsVisible = nextVisible);
+    if (nextVisible) _startFsHideTimer();
   }
 
   @override
@@ -520,6 +542,7 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
 
   @override
   void dispose() {
+    _fsHideTimer?.cancel();
     if (_fullscreen) {
       SystemChrome.setPreferredOrientations(<DeviceOrientation>[
         DeviceOrientation.portraitUp,
@@ -571,38 +594,167 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
         child: Scaffold(
           key: const Key('reel-player-fullscreen'),
           backgroundColor: const Color(0xFF000000),
-          body: Stack(
-            children: <Widget>[
-              Positioned.fill(
-                child:
-                    fullVideo ??
-                    Center(
-                      child: Text(
-                        '当前为预览幕 · 请从找源选择可播放线路',
-                        style: TextStyle(color: palette.bronze, fontSize: 12),
+          body: GestureDetector(
+            key: const Key('player-fullscreen-surface'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _onFsTap,
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child:
+                      fullVideo ??
+                      Center(
+                        child: Text(
+                          '当前为预览幕 · 请从找源选择可播放线路',
+                          style: TextStyle(color: palette.bronze, fontSize: 12),
+                        ),
                       ),
-                    ),
-              ),
-              Positioned(
-                top: 12,
-                right: 12,
-                child: SafeArea(
-                  child: GestureDetector(
-                    key: const Key('player-fullscreen-exit'),
-                    onTap: _toggleFullscreen,
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      color: const Color(0xA60C1012),
-                      child: Icon(
-                        Icons.fullscreen_exit,
-                        size: 22,
-                        color: _paper,
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    ignoring: !_fsControlsVisible,
+                    child: AnimatedOpacity(
+                      opacity: _fsControlsVisible ? 1 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Stack(
+                        children: <Widget>[
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: Container(
+                              padding: const EdgeInsets.only(
+                                top: 10,
+                                bottom: 10,
+                                left: 14,
+                                right: 12,
+                              ),
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: <Color>[
+                                    Color(0x99000000),
+                                    Color(0x00000000),
+                                  ],
+                                ),
+                              ),
+                              child: SafeArea(
+                                bottom: false,
+                                child: Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Text(
+                                        '${widget.mediaItem.title} · $epBadge',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: 'serif',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: _paper,
+                                        ),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      key: const Key('player-fullscreen-exit'),
+                                      onTap: _toggleFullscreen,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        color: const Color(0x660C1012),
+                                        child: Icon(
+                                          Icons.fullscreen_exit,
+                                          size: 22,
+                                          color: _paper,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.only(
+                                left: 14,
+                                right: 14,
+                                bottom: 8,
+                                top: 8,
+                              ),
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.bottomCenter,
+                                  end: Alignment.topCenter,
+                                  colors: <Color>[
+                                    Color(0xB3000000),
+                                    Color(0x00000000),
+                                  ],
+                                ),
+                              ),
+                              child: SafeArea(
+                                top: false,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Row(
+                                      children: <Widget>[
+                                        Text(
+                                          DurationFormatter.formatHms(
+                                            _snapshot.position.inSeconds,
+                                          ),
+                                          key: const Key(
+                                            'player-fullscreen-position',
+                                          ),
+                                          style: TextStyle(
+                                            fontFamily: 'monospace',
+                                            fontSize: 11,
+                                            color: _paper,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: _PlaybackProgressBar(
+                                            position: _snapshot.position,
+                                            duration: _snapshot.duration,
+                                            notes: notes,
+                                            accent: palette.accent,
+                                            bronze: palette.bronze,
+                                            onSeek: (target) {
+                                              _onUserTouch();
+                                              _engine.seek(target);
+                                              _startFsHideTimer();
+                                            },
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          DurationFormatter.formatHms(
+                                            _snapshot.duration.inSeconds,
+                                          ),
+                                          style: TextStyle(
+                                            fontFamily: 'monospace',
+                                            fontSize: 11,
+                                            color: _paper,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );

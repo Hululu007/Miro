@@ -8,6 +8,7 @@ import '../../../core/widgets/reel_star.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/db/models/media_meta.dart';
 import '../providers/home_providers.dart';
+import '../../library/providers/library_providers.dart';
 import '../../player/presentation/reel_playback_launcher.dart';
 import 'widgets/foreground_white_lily.dart';
 import 'widgets/home_lower_stage.dart';
@@ -198,9 +199,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               isWide: isWide,
                               onLaunchMedia: (media) =>
                                   _handleLaunchMedia(context, media),
-                              onOpenLibrary: () => ref
-                                  .read(activeTabProvider.notifier)
-                                  .select(ReelTab.library),
+                              onOpenLibrary: () {
+                                ref
+                                    .read(libraryModeProvider.notifier)
+                                    .select('library');
+                                ref
+                                    .read(activeTabProvider.notifier)
+                                    .select(ReelTab.home);
+                              },
                             ),
                           ],
                         ),

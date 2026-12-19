@@ -144,6 +144,11 @@ class MediaKitReelEngine implements ReelMediaEngine {
       final videoController = VideoController(player);
       _player = player;
       _videoController = videoController;
+      // 没有清晰度切换，默认拉最高码率
+      try {
+        final dynamic platform = player.platform;
+        unawaited(platform?.setProperty('hls-bitrate', 'max') as Future<void>?);
+      } catch (_) {}
 
       _subs.addAll(<StreamSubscription<dynamic>>[
         player.stream.playing.listen((playing) {

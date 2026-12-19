@@ -27,6 +27,15 @@ class PrintPosterArt extends StatelessWidget {
       content = Image.network(
         posterUrl!.trim(),
         fit: BoxFit.cover,
+        // 豆瓣图床校验 Referer/UA，不带就 418 只剩占位版画
+        headers: posterUrl!.contains('doubanio.com')
+            ? const <String, String>{
+                'User-Agent':
+                    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) '
+                    'AppleWebKit/605.1.15 Mobile/15E148',
+                'Referer': 'https://m.douban.com/',
+              }
+            : null,
         errorBuilder: (_, _, _) => _VectorPrintPoster(
           posterKey: posterKey,
           title: title,

@@ -1009,7 +1009,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               key: const Key('settings-open-bilibili'),
               onTap: () {
                 ref.read(libraryModeProvider.notifier).select('bilibili');
-                ref.read(activeTabProvider.notifier).select(ReelTab.library);
+                ref.read(activeTabProvider.notifier).select(ReelTab.home);
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),

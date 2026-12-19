@@ -32,7 +32,6 @@ final homePlaybillItemsProvider = Provider<AsyncValue<List<MediaItem>>>((ref) {
 /// 全局当前激活 Tab 状态控制器
 enum ReelTab {
   home('首页'),
-  library('影库'),
   stats('统计'),
   reviews('看过'),
   settings('设置');

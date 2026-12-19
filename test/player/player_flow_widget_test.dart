@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reellog/app/app.dart';
+import 'package:reellog/core/theme/reel_theme.dart';
+import 'package:reellog/core/theme/theme_controller.dart';
+import 'package:reellog/features/home/presentation/home_screen.dart';
 import 'package:reellog/core/theme/theme_controller.dart';
 import 'package:reellog/data/db/app_database.dart';
 import 'package:reellog/data/db/db_provider.dart';
@@ -57,7 +60,8 @@ void main() {
               return fakeEngine;
             }),
           ],
-          child: const ReelLogApp(),
+          // 首页已改为片库，这里直接挂旧版轮播首页验证打板→放映流程
+          child: const _HomeHarness(),
         ),
       );
       await tester.pump();
@@ -124,7 +128,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(fakeEngine.openedUrls, ['https://example.invalid/frieren_ep08.m3u8']);
+      expect(fakeEngine.openedUrls, [
+        'https://example.invalid/frieren_ep08.m3u8',
+      ]);
       expect(fakeEngine.seekHistory.last, const Duration(seconds: 980));
 
       // Capture shutter timestamp note
@@ -186,7 +192,7 @@ void main() {
               SimulatedReelMediaEngine.new,
             ),
           ],
-          child: const ReelLogApp(),
+          child: const _HomeHarness(),
         ),
       );
       await tester.pump();
@@ -199,10 +205,7 @@ void main() {
       // Wait 2 seconds -> manual mode MUST still hold the clapperboard
       await tester.pump(const Duration(seconds: 2));
       expect(find.byKey(const Key('action-clapper-overlay')), findsOneWidget);
-      expect(
-        find.text('[ 手动打板模式：点击或下滑打板条啪一声合上入画 ]'),
-        findsOneWidget,
-      );
+      expect(find.text('[ 手动打板模式：点击或下滑打板条啪一声合上入画 ]'), findsOneWidget);
       expect(find.byKey(const Key('reel-player-screen')), findsNothing);
 
       // Drag downward to snap the clapper bar shut
@@ -235,7 +238,9 @@ void main() {
 
       final startUtc = DateTime.utc(2026, 12, 17, 15, 0, 0);
       final lastTouchUtc = startUtc.add(const Duration(minutes: 45));
-      final recordedEndUtc = startUtc.add(const Duration(hours: 3, minutes: 15));
+      final recordedEndUtc = startUtc.add(
+        const Duration(hours: 3, minutes: 15),
+      );
 
       await db.sessionDao.appendSession(
         WatchSessionsCompanion.insert(
@@ -302,4 +307,21 @@ void main() {
       await unmountAndFlushDriftTimers(tester);
     },
   );
+}
+
+class _HomeHarness extends ConsumerWidget {
+  const _HomeHarness();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appearance = ref.watch(appearanceControllerProvider);
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ReelTheme.build(
+        themeType: appearance.themeType,
+        brightness: Brightness.dark,
+      ),
+      home: const Scaffold(body: HomeScreen()),
+    );
+  }
 }

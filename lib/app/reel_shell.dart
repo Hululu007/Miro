@@ -7,7 +7,6 @@ import '../core/theme/reel_palette.dart';
 import '../core/widgets/print_grain_overlay.dart';
 import '../core/widgets/reel_nav_icons.dart';
 import '../data/db/db_provider.dart';
-import '../features/home/presentation/home_screen.dart';
 import '../features/home/providers/home_providers.dart';
 import '../features/library/presentation/library_screen.dart';
 import '../features/player/engine/sleep_guard_storage.dart';
@@ -93,7 +92,6 @@ class _ReelShellState extends ConsumerState<ReelShell>
     final isWide = MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
 
     final pages = const <Widget>[
-      HomeScreen(),
       LibraryScreen(),
       StatsScreen(),
       WatchedScreen(),
