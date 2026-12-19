@@ -118,7 +118,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('Phone Library renders toolbar, airing calendar, For You, 2:3 grid, manual log & online import', (
+  testWidgets('Phone home is the catalogue page', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -155,66 +155,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    // 默认落在片库发现页，切到馆藏验证旧流程
-    await tester.tap(find.byKey(const Key('library-mode-library')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-
-    expect(find.text('馆藏剧目'), findsOneWidget);
-    expect(find.byKey(const Key('library-wire-toolbar')), findsOneWidget);
-    expect(find.text('源·2'), findsOneWidget);
-    expect(find.text('WEEKLY AIRING · 本周追更日历'), findsOneWidget);
-    expect(find.byKey(const Key('library-for-you-banner')), findsOneWidget);
-    expect(find.byKey(const Key('library-poster-grid')), findsOneWidget);
-
-    // Filter by 电影 category
-    await tester.tap(find.byKey(const Key('library-cat-电影')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(find.text('✦ 1 部'), findsOneWidget);
-
-    // Reset to 全部
-    await tester.tap(find.byKey(const Key('library-cat-全部')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-
-    // Open Manual Clapperboard Log modal and write a 30m manual session
-    await tester.tap(find.byKey(const Key('library-manual-log-btn')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(find.byKey(const Key('manual-log-dialog')), findsOneWidget);
-
-    await tester.enterText(find.byKey(const Key('manual-log-minutes')), '30');
-    await tester.tap(find.byKey(const Key('manual-log-submit')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    final sessionsAfter = await db.sessionDao.getInRange();
-    expect(
-      sessionsAfter.any((s) => s.isManual && s.wallDurationSec == 1800),
-      isTrue,
-    );
-
-    // Trigger online Bangumi search & import candidate
-    await tester.enterText(
-      find.byKey(const Key('library-search-input')),
-      '星际牛仔',
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('library-online-search-btn')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    expect(find.byKey(const Key('library-online-results')), findsOneWidget);
-    expect(find.byKey(const Key('import-meta-bgm_998877')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('import-meta-bgm_998877')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-
-    final imported = await db.mediaDao.getById('bgm_998877');
-    expect(imported, isNotNull);
-    expect(imported!.title, '星际牛仔');
+    // 首页直接就是片库，不再有单独的馆藏收藏页
+    expect(find.text('片库 · 12 万+ 部'), findsOneWidget);
+    expect(find.byKey(const Key('library-mode-library')), findsNothing);
+    expect(find.byKey(const Key('discover-mode-bilibili')), findsOneWidget);
 
     await unmountAndFlushDriftTimers(tester);
   });
