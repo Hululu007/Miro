@@ -99,6 +99,7 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
   bool _finishing = false;
   bool _notesExpanded = false;
   bool _sleepDialogOpen = false;
+  bool _fullscreen = false;
   int _speedIndex = 0;
 
   @override
@@ -198,6 +199,24 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
         _recBlinkOn = false;
       }
     });
+  }
+
+  Future<void> _toggleFullscreen() async {
+    _onUserTouch();
+    final next = !_fullscreen;
+    setState(() => _fullscreen = next);
+    if (next) {
+      await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
+        DeviceOrientation.portraitUp,
+      ]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
   }
 
   @override
@@ -501,6 +520,12 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
 
   @override
   void dispose() {
+    if (_fullscreen) {
+      SystemChrome.setPreferredOrientations(<DeviceOrientation>[
+        DeviceOrientation.portraitUp,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     WidgetsBinding.instance.removeObserver(this);
     _tickTimer?.cancel();
     _shutterFlashTimer?.cancel();
@@ -535,6 +560,53 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
         : epBadge;
     final videoWidget = _engine.buildVideoWidget();
     final isWide = MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
+
+    if (_fullscreen) {
+      final fullVideo = _engine.buildVideoWidget();
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _toggleFullscreen();
+        },
+        child: Scaffold(
+          key: const Key('reel-player-fullscreen'),
+          backgroundColor: const Color(0xFF000000),
+          body: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child:
+                    fullVideo ??
+                    Center(
+                      child: Text(
+                        '当前为预览幕 · 请从找源选择可播放线路',
+                        style: TextStyle(color: palette.bronze, fontSize: 12),
+                      ),
+                    ),
+              ),
+              Positioned(
+                top: 12,
+                right: 12,
+                child: SafeArea(
+                  child: GestureDetector(
+                    key: const Key('player-fullscreen-exit'),
+                    onTap: _toggleFullscreen,
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      color: const Color(0xA60C1012),
+                      child: Icon(
+                        Icons.fullscreen_exit,
+                        size: 22,
+                        color: _paper,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return PopScope(
       canPop: false,
@@ -794,6 +866,25 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
                                       ),
 
                                     // 底部片内时间进度条 + 快门笔记刻点
+                                    // 全屏键
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: GestureDetector(
+                                        key: const Key('player-fullscreen-btn'),
+                                        onTap: _toggleFullscreen,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(6),
+                                          color: const Color(0xA60C1012),
+                                          child: Icon(
+                                            Icons.fullscreen,
+                                            size: 20,
+                                            color: _paper,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+
                                     Positioned(
                                       left: 0,
                                       right: 0,

@@ -16,6 +16,7 @@ import '../../../data/db/models/media_meta.dart';
 import '../../player/presentation/reel_playback_launcher.dart';
 import '../../reviews/presentation/widgets/ticket_composer_dialog.dart';
 import '../../sources/models/source_models.dart';
+import '../../sources/presentation/webview_sniffer_screen.dart';
 import '../../sync/providers/sync_providers.dart';
 import '../services/metadata_models.dart';
 import '../services/metadata_preferences.dart';
@@ -271,11 +272,32 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
   }
 
   Future<void> _playSourceHit(MediaItem item, SourceSearchResult hit) async {
+    var streamUrl = hit.streamUrl?.trim() ?? '';
+    if (streamUrl.isEmpty) {
+      // 非直链（分享页）：解析后进网页嗅探，嗅到流再起放映，避免空计时
+      final pageUrl = await ref
+          .read(sourceAggregatorProvider)
+          .resolvePlayPageForHit(hit);
+      if (!mounted) return;
+      if (pageUrl.isEmpty) {
+        _toast('这条源没有可播放的直链，也没有网页可供嗅探');
+        return;
+      }
+      final sniffed = await WebViewSnifferScreen.open(
+        context: context,
+        initialUrl: pageUrl,
+        title: hit.title,
+        headers: hit.headers,
+      );
+      if (!mounted) return;
+      streamUrl = sniffed?.trim() ?? '';
+      if (streamUrl.isEmpty) return;
+    }
     await ReelPlaybackLauncher.launch(
       context: context,
       ref: ref,
       item: item,
-      initialStreamUrl: hit.streamUrl,
+      initialStreamUrl: streamUrl,
     );
   }
 

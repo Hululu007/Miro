@@ -129,6 +129,30 @@ class _DiscoverCatalogPanelState extends ConsumerState<DiscoverCatalogPanel> {
                 .toList(growable: false),
           ),
         ),
+        _filterRow(
+          context,
+          '年份',
+          const <String>[
+            '2026',
+            '2025',
+            '2024',
+            '2023',
+            '2022',
+            '2021',
+            '2020',
+            '更早',
+          ],
+          ref.watch(discoverYearProvider),
+          (v) => ref.read(discoverYearProvider.notifier).select(v),
+        ),
+        _filterRow(
+          context,
+          '地区',
+          const <String>['大陆', '美国', '日本', '韩国', '香港', '台湾', '英国', '法国'],
+          ref.watch(discoverAreaProvider),
+          (v) => ref.read(discoverAreaProvider.notifier).select(v),
+        ),
+        const SizedBox(height: 6),
         Expanded(
           child: feed.when(
             loading: () => Center(
@@ -272,6 +296,67 @@ class _DiscoverCatalogPanelState extends ConsumerState<DiscoverCatalogPanel> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _filterRow(
+    BuildContext context,
+    String label,
+    List<String> values,
+    String selected,
+    void Function(String) onSelect,
+  ) {
+    final palette = context.reelPalette;
+    Widget chip(String text, String value) {
+      final active = selected == value;
+      return GestureDetector(
+        onTap: () => onSelect(value),
+        child: Container(
+          margin: const EdgeInsets.only(right: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: active ? palette.accent : Colors.transparent,
+            border: Border.all(color: active ? palette.accent : palette.line),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 9.5,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+              color: active ? const Color(0xFFEAE5DA) : palette.textMuted,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 28,
+      child: Row(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(left: 16, right: 6),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 9.5,
+                color: palette.bronze,
+              ),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: <Widget>[
+                chip('全部', ''),
+                for (final v in values) chip(v, v),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

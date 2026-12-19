@@ -51,7 +51,7 @@ final libraryModeProvider = NotifierProvider<LibraryModeNotifier, String>(
 
 class LibraryModeNotifier extends Notifier<String> {
   @override
-  String build() => 'library';
+  String build() => 'discover';
 
   void select(String mode) {
     if (state != mode) state = mode;
@@ -261,28 +261,46 @@ final maccmsCatalogServiceProvider = Provider<MaccmsCatalogService>((ref) {
   return MaccmsCatalogService();
 });
 
+/// 发现页筛选：年份 / 地区（红牛接口不支持服务端筛选，本地扫库过滤）
+final discoverYearProvider = NotifierProvider<DiscoverFilterNotifier, String>(
+  DiscoverFilterNotifier.new,
+);
+
+class DiscoverFilterNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void select(String value) {
+    if (state != value) state = value;
+  }
+}
+
+final discoverAreaProvider = NotifierProvider<DiscoverFilterNotifier, String>(
+  DiscoverFilterNotifier.new,
+);
+
 class DiscoverFeedState {
   const DiscoverFeedState({
     required this.items,
-    required this.page,
+    required this.nextPage,
     required this.hasMore,
     this.loadingMore = false,
   });
 
   final List<CatalogEntry> items;
-  final int page;
+  final int nextPage;
   final bool hasMore;
   final bool loadingMore;
 
   DiscoverFeedState copyWith({
     List<CatalogEntry>? items,
-    int? page,
+    int? nextPage,
     bool? hasMore,
     bool? loadingMore,
   }) {
     return DiscoverFeedState(
       items: items ?? this.items,
-      page: page ?? this.page,
+      nextPage: nextPage ?? this.nextPage,
       hasMore: hasMore ?? this.hasMore,
       loadingMore: loadingMore ?? this.loadingMore,
     );
@@ -290,15 +308,83 @@ class DiscoverFeedState {
 }
 
 class DiscoverFeedNotifier extends AsyncNotifier<DiscoverFeedState> {
-  static const int _pageSize = 24;
+  static const int _pageSize = 30;
+
+  /// 筛选时一次并发扫多少页（每页 100 条）
+  static const int _scanBatch = 3;
 
   @override
   Future<DiscoverFeedState> build() async {
-    final typeId = ref.watch(discoverCategoryProvider);
-    final page = await ref
-        .watch(maccmsCatalogServiceProvider)
-        .fetchPage(typeId: typeId, page: 1, pageSize: _pageSize);
-    return DiscoverFeedState(items: page.items, page: 1, hasMore: page.hasMore);
+    ref.watch(discoverCategoryProvider);
+    ref.watch(discoverYearProvider);
+    ref.watch(discoverAreaProvider);
+    final filtersActive =
+        ref.read(discoverYearProvider).isNotEmpty ||
+        ref.read(discoverAreaProvider).isNotEmpty;
+    if (!filtersActive) {
+      final page = await _service.fetchPage(
+        typeId: ref.read(discoverCategoryProvider),
+        page: 1,
+        pageSize: _pageSize,
+      );
+      return DiscoverFeedState(
+        items: page.items,
+        nextPage: 2,
+        hasMore: page.hasMore,
+      );
+    }
+    final result = await _scanPages(startPage: 1);
+    return DiscoverFeedState(
+      items: result.items,
+      nextPage: result.nextPage,
+      hasMore: result.hasMore,
+    );
+  }
+
+  MaccmsCatalogService get _service => ref.read(maccmsCatalogServiceProvider);
+
+  bool _matches(CatalogEntry e) {
+    final year = ref.read(discoverYearProvider);
+    final area = ref.read(discoverAreaProvider);
+    if (year.isNotEmpty) {
+      if (year == '更早') {
+        final y = int.tryParse(e.year) ?? 9999;
+        if (y >= 2020) return false;
+      } else if (e.year != year) {
+        return false;
+      }
+    }
+    if (area.isNotEmpty && !e.area.contains(area)) return false;
+    return true;
+  }
+
+  /// 筛选模式：并发扫 3 页×100 条，收够 ~24 条匹配再交给列表
+  Future<({List<CatalogEntry> items, int nextPage, bool hasMore})> _scanPages({
+    required int startPage,
+  }) async {
+    final typeId = ref.read(discoverCategoryProvider);
+    final matched = <CatalogEntry>[];
+    var page = startPage;
+    var hasMore = true;
+    var rounds = 0;
+    while (hasMore && matched.length < 24 && rounds < 3) {
+      final pages = <int>[for (var i = 0; i < _scanBatch; i++) page + i];
+      final results = await Future.wait(
+        pages.map(
+          (p) => _service.fetchPage(typeId: typeId, page: p, pageSize: 100),
+        ),
+      );
+      for (final r in results) {
+        matched.addAll(r.items.where(_matches));
+        if (!r.hasMore) {
+          hasMore = false;
+          break;
+        }
+      }
+      page += _scanBatch;
+      rounds++;
+    }
+    return (items: matched, nextPage: page, hasMore: hasMore);
   }
 
   Future<void> loadMore() async {
@@ -306,18 +392,30 @@ class DiscoverFeedNotifier extends AsyncNotifier<DiscoverFeedState> {
     if (current == null || current.loadingMore || !current.hasMore) return;
     state = AsyncData(current.copyWith(loadingMore: true));
     try {
-      final next = await ref
-          .read(maccmsCatalogServiceProvider)
-          .fetchPage(
-            typeId: ref.read(discoverCategoryProvider),
-            page: current.page + 1,
-            pageSize: _pageSize,
-          );
+      final filtersActive =
+          ref.read(discoverYearProvider).isNotEmpty ||
+          ref.read(discoverAreaProvider).isNotEmpty;
+      if (!filtersActive) {
+        final next = await _service.fetchPage(
+          typeId: ref.read(discoverCategoryProvider),
+          page: current.nextPage,
+          pageSize: _pageSize,
+        );
+        state = AsyncData(
+          DiscoverFeedState(
+            items: <CatalogEntry>[...current.items, ...next.items],
+            nextPage: current.nextPage + 1,
+            hasMore: next.hasMore,
+          ),
+        );
+        return;
+      }
+      final batch = await _scanPages(startPage: current.nextPage);
       state = AsyncData(
         DiscoverFeedState(
-          items: <CatalogEntry>[...current.items, ...next.items],
-          page: current.page + 1,
-          hasMore: next.hasMore,
+          items: <CatalogEntry>[...current.items, ...batch.items],
+          nextPage: batch.nextPage,
+          hasMore: batch.hasMore,
         ),
       );
     } catch (_) {

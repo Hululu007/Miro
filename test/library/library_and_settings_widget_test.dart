@@ -155,6 +155,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
+    // 默认落在片库发现页，切到馆藏验证旧流程
+    await tester.tap(find.byKey(const Key('library-mode-library')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
     expect(find.text('馆藏剧目'), findsOneWidget);
     expect(find.byKey(const Key('library-wire-toolbar')), findsOneWidget);
     expect(find.text('源·2'), findsOneWidget);

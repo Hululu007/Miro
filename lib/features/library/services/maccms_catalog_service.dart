@@ -11,6 +11,7 @@ class CatalogEntry {
     required this.title,
     required this.posterUrl,
     required this.year,
+    required this.area,
     required this.category,
     required this.episodeLabel,
     required this.overview,
@@ -21,6 +22,7 @@ class CatalogEntry {
   final String title;
   final String posterUrl;
   final String year;
+  final String area;
   final String category;
   final String episodeLabel;
   final String overview;
@@ -126,6 +128,7 @@ class MaccmsCatalogService {
           title: title,
           posterUrl: (raw['vod_pic'] as String?)?.trim() ?? '',
           year: raw['vod_year']?.toString().trim() ?? '',
+          area: (raw['vod_area'] as String?)?.trim() ?? '',
           category: categoryFor(typeId),
           episodeLabel: remark,
           overview: (raw['vod_content'] as String?)?.trim() ?? '',

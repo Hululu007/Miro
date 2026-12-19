@@ -14,7 +14,7 @@ class ReelLogApp extends ConsumerWidget {
     final appearance = ref.watch(appearanceControllerProvider);
 
     return MaterialApp(
-      title: '放映室 ReelLog',
+      title: '放映室',
       debugShowCheckedModeBanner: false,
       themeMode: appearance.themeMode,
       theme: ReelTheme.build(

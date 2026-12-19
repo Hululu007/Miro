@@ -469,7 +469,31 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         border: Border.all(color: palette.borderStrong),
                       ),
                       child: Text(
-                        '← 回影库',
+                        '馆藏',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 10.5,
+                          color: palette.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    key: const Key('discover-mode-bilibili'),
+                    onTap: () => ref
+                        .read(libraryModeProvider.notifier)
+                        .select('bilibili'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: palette.borderStrong),
+                      ),
+                      child: Text(
+                        'B站',
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 10.5,
@@ -596,7 +620,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           border: Border.all(color: palette.accent),
                         ),
                         child: Text(
-                          '发现 ↗',
+                          '片库',
                           style: TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 10,
