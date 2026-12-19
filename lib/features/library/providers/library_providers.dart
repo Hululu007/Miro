@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-
 import '../../../data/db/app_database.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/db_enums.dart';
@@ -8,6 +7,7 @@ import '../../../data/db/models/db_enums.dart';
 import '../../sources/models/source_models.dart';
 import '../../sync/providers/sync_providers.dart';
 import '../services/library_catalog_service.dart';
+import '../services/maccms_catalog_service.dart';
 import '../services/metadata_models.dart';
 import '../services/metadata_preferences.dart';
 
@@ -241,3 +241,92 @@ final libraryDiscoverProvider =
     FutureProvider.autoDispose<List<MetadataCandidate>>((ref) async {
       return ref.watch(metadataServiceProvider).discoverFilms();
     });
+
+/// 发现页当前分类（MacCMS type_id）
+final discoverCategoryProvider =
+    NotifierProvider<DiscoverCategoryNotifier, int>(
+      DiscoverCategoryNotifier.new,
+    );
+
+class DiscoverCategoryNotifier extends Notifier<int> {
+  @override
+  int build() => 5;
+
+  void select(int typeId) {
+    if (state != typeId) state = typeId;
+  }
+}
+
+final maccmsCatalogServiceProvider = Provider<MaccmsCatalogService>((ref) {
+  return MaccmsCatalogService();
+});
+
+class DiscoverFeedState {
+  const DiscoverFeedState({
+    required this.items,
+    required this.page,
+    required this.hasMore,
+    this.loadingMore = false,
+  });
+
+  final List<CatalogEntry> items;
+  final int page;
+  final bool hasMore;
+  final bool loadingMore;
+
+  DiscoverFeedState copyWith({
+    List<CatalogEntry>? items,
+    int? page,
+    bool? hasMore,
+    bool? loadingMore,
+  }) {
+    return DiscoverFeedState(
+      items: items ?? this.items,
+      page: page ?? this.page,
+      hasMore: hasMore ?? this.hasMore,
+      loadingMore: loadingMore ?? this.loadingMore,
+    );
+  }
+}
+
+class DiscoverFeedNotifier extends AsyncNotifier<DiscoverFeedState> {
+  static const int _pageSize = 24;
+
+  @override
+  Future<DiscoverFeedState> build() async {
+    final typeId = ref.watch(discoverCategoryProvider);
+    final page = await ref
+        .watch(maccmsCatalogServiceProvider)
+        .fetchPage(typeId: typeId, page: 1, pageSize: _pageSize);
+    return DiscoverFeedState(items: page.items, page: 1, hasMore: page.hasMore);
+  }
+
+  Future<void> loadMore() async {
+    final current = state.value;
+    if (current == null || current.loadingMore || !current.hasMore) return;
+    state = AsyncData(current.copyWith(loadingMore: true));
+    try {
+      final next = await ref
+          .read(maccmsCatalogServiceProvider)
+          .fetchPage(
+            typeId: ref.read(discoverCategoryProvider),
+            page: current.page + 1,
+            pageSize: _pageSize,
+          );
+      state = AsyncData(
+        DiscoverFeedState(
+          items: <CatalogEntry>[...current.items, ...next.items],
+          page: current.page + 1,
+          hasMore: next.hasMore,
+        ),
+      );
+    } catch (_) {
+      state = AsyncData(current.copyWith(loadingMore: false));
+    }
+  }
+}
+
+final discoverFeedProvider =
+    AsyncNotifierProvider<DiscoverFeedNotifier, DiscoverFeedState>(
+      DiscoverFeedNotifier.new,
+    );

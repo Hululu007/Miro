@@ -91,8 +91,8 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final lastIso = prefs.getString(_keyLastSyncedAt);
     return CloudSyncState(
       enabled: prefs.getBool(_keyEnabled) ?? false,
-      workerEndpoint: prefs.getString(_keyEndpoint) ??
-          CloudSyncState.defaultWorkerEndpoint,
+      workerEndpoint:
+          prefs.getString(_keyEndpoint) ?? CloudSyncState.defaultWorkerEndpoint,
       syncCode: prefs.getString(_keySyncCode) ?? '',
       userHash: prefs.getString(_keyUserHash) ?? '',
       snapshotPolicy: SnapshotSyncPolicy.fromStorage(
@@ -136,13 +136,14 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final cleanCode = syncCode.trim();
     final cleanEndpoint =
         (workerEndpoint ?? state.workerEndpoint).trim().isEmpty
-            ? CloudSyncState.defaultWorkerEndpoint
-            : (workerEndpoint ?? state.workerEndpoint).trim();
+        ? CloudSyncState.defaultWorkerEndpoint
+        : (workerEndpoint ?? state.workerEndpoint).trim();
 
     String nextHash = '';
     if (cleanCode.isNotEmpty) {
-      nextHash =
-          await ref.read(syncCryptoServiceProvider).deriveUserHash(cleanCode);
+      nextHash = await ref
+          .read(syncCryptoServiceProvider)
+          .deriveUserHash(cleanCode);
     }
 
     final hashChanged = nextHash != state.userHash;
@@ -190,10 +191,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     final cleanBgm = bangumiToken.trim();
     await _prefs.setString(_keyTmdbKey, cleanTmdb);
     await _prefs.setString(_keyBangumiToken, cleanBgm);
-    state = state.copyWith(
-      tmdbApiKey: cleanTmdb,
-      bangumiToken: cleanBgm,
-    );
+    state = state.copyWith(tmdbApiKey: cleanTmdb, bangumiToken: cleanBgm);
   }
 
   /// 登记文本变更并尝试静默加密推送（退出播放页、保存影评、手动补录、状态变更时调用）
@@ -225,7 +223,9 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     }
     state = state.copyWith(isUploadingSnapshots: true);
     try {
-      final uploaded = await ref.read(snapshotSyncServiceProvider).flushUploadQueue(
+      final uploaded = await ref
+          .read(snapshotSyncServiceProvider)
+          .flushUploadQueue(
             endpoint: state.normalizedEndpoint,
             syncCode: state.syncCode.trim(),
             policy: state.snapshotPolicy,
@@ -246,7 +246,9 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
   /// 按需获取/下载并解密指定快门笔记的剧照截帧
   Future<File?> fetchNoteSnapshotOnDemand(TimestampNote note) {
-    return ref.read(snapshotSyncServiceProvider).fetchOrLoadSnapshot(
+    return ref
+        .read(snapshotSyncServiceProvider)
+        .fetchOrLoadSnapshot(
           note: note,
           endpoint: state.normalizedEndpoint,
           syncCode: state.syncCode.trim(),
@@ -337,8 +339,9 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
       return result;
     } catch (err) {
-      final pending =
-          await _queue.enqueue('retry_${DateTime.now().millisecondsSinceEpoch}');
+      final pending = await _queue.enqueue(
+        'retry_${DateTime.now().millisecondsSinceEpoch}',
+      );
       final errMsg = _formatSyncError(err);
       state = state.copyWith(
         isSyncing: false,

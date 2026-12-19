@@ -31,7 +31,8 @@ class StreamUrlSniffer {
     }
     if (_ignoredPattern.hasMatch(trimmed)) return false;
     if (_mediaExtRegex.hasMatch(trimmed)) return true;
-    if (lower.contains('m3u8') || lower.contains('application/vnd.apple.mpegurl')) {
+    if (lower.contains('m3u8') ||
+        lower.contains('application/vnd.apple.mpegurl')) {
       return true;
     }
     return false;

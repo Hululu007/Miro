@@ -11,16 +11,16 @@ class SourceDao extends DatabaseAccessor<AppDatabase> with _$SourceDaoMixin {
   SourceDao(super.db);
 
   Future<VideoSource?> getById(String sourceId) {
-    return (select(videoSources)..where((t) => t.sourceId.equals(sourceId)))
-        .getSingleOrNull();
+    return (select(
+      videoSources,
+    )..where((t) => t.sourceId.equals(sourceId))).getSingleOrNull();
   }
 
   Stream<List<VideoSource>> watchAll() {
-    return (select(videoSources)
-          ..orderBy(<OrderingTerm Function(VideoSources)>[
-            (t) => OrderingTerm.asc(t.priority),
-            (t) => OrderingTerm.asc(t.name),
-          ]))
+    return (select(videoSources)..orderBy(<OrderingTerm Function(VideoSources)>[
+          (t) => OrderingTerm.asc(t.priority),
+          (t) => OrderingTerm.asc(t.name),
+        ]))
         .watch();
   }
 
@@ -40,7 +40,8 @@ class SourceDao extends DatabaseAccessor<AppDatabase> with _$SourceDaoMixin {
 
   Future<bool> upsertIfNewer(VideoSourcesCompanion entry) async {
     final existing = await getById(entry.sourceId.value);
-    if (existing != null && !entry.updatedAt.value.isAfter(existing.updatedAt)) {
+    if (existing != null &&
+        !entry.updatedAt.value.isAfter(existing.updatedAt)) {
       return false;
     }
     await into(videoSources).insertOnConflictUpdate(entry);
@@ -48,17 +49,19 @@ class SourceDao extends DatabaseAccessor<AppDatabase> with _$SourceDaoMixin {
   }
 
   Future<int> setEnabled(String sourceId, bool enabled) {
-    return (update(videoSources)..where((t) => t.sourceId.equals(sourceId)))
-        .write(
-          VideoSourcesCompanion(
-            enabled: Value(enabled),
-            updatedAt: Value(DateTime.now().toUtc()),
-          ),
-        );
+    return (update(
+      videoSources,
+    )..where((t) => t.sourceId.equals(sourceId))).write(
+      VideoSourcesCompanion(
+        enabled: Value(enabled),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
   }
 
   Future<int> deleteById(String sourceId) {
-    return (delete(videoSources)..where((t) => t.sourceId.equals(sourceId)))
-        .go();
+    return (delete(
+      videoSources,
+    )..where((t) => t.sourceId.equals(sourceId))).go();
   }
 }

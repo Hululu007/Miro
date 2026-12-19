@@ -25,15 +25,15 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
 
   /// 删除单条放映记录（用户主动清理误触 / 错误记录）
   Future<int> deleteById(String sessionId) {
-    return (delete(watchSessions)
-          ..where((t) => t.sessionId.equals(sessionId)))
-        .go();
+    return (delete(
+      watchSessions,
+    )..where((t) => t.sessionId.equals(sessionId))).go();
   }
 
   Future<WatchSession?> getById(String sessionId) {
-    return (select(watchSessions)
-          ..where((t) => t.sessionId.equals(sessionId)))
-        .getSingleOrNull();
+    return (select(
+      watchSessions,
+    )..where((t) => t.sessionId.equals(sessionId))).getSingleOrNull();
   }
 
   Stream<List<WatchSession>> watchRecent({int limit = 50}) {
@@ -90,16 +90,20 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
     required int correctedWallDurationSec,
     required int correctedMediaDurationSec,
   }) {
-    final safeWall = correctedWallDurationSec < 1 ? 1 : correctedWallDurationSec;
-    final safeMedia =
-        correctedMediaDurationSec < 1 ? 1 : correctedMediaDurationSec;
-    return (update(watchSessions)..where((t) => t.sessionId.equals(sessionId)))
-        .write(
-          WatchSessionsCompanion(
-            endTime: Value(correctedEndTime.toUtc()),
-            wallDurationSec: Value(safeWall),
-            mediaDurationSec: Value(safeMedia),
-          ),
-        );
+    final safeWall = correctedWallDurationSec < 1
+        ? 1
+        : correctedWallDurationSec;
+    final safeMedia = correctedMediaDurationSec < 1
+        ? 1
+        : correctedMediaDurationSec;
+    return (update(
+      watchSessions,
+    )..where((t) => t.sessionId.equals(sessionId))).write(
+      WatchSessionsCompanion(
+        endTime: Value(correctedEndTime.toUtc()),
+        wallDurationSec: Value(safeWall),
+        mediaDurationSec: Value(safeMedia),
+      ),
+    );
   }
 }

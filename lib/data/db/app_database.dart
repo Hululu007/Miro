@@ -24,14 +24,7 @@ part 'app_database.g.dart';
     TimestampNotes,
     VideoSources,
   ],
-  daos: <Type>[
-    MediaDao,
-    SessionDao,
-    ReviewDao,
-    NoteDao,
-    SourceDao,
-    StatsDao,
-  ],
+  daos: <Type>[MediaDao, SessionDao, ReviewDao, NoteDao, SourceDao, StatsDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());

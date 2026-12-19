@@ -40,18 +40,20 @@ class _ReviewsArchiveCardState extends ConsumerState<ReviewsArchiveCard> {
     final next = current == TicketStyle.light
         ? TicketStyle.dark
         : TicketStyle.light;
-    await ref.read(reviewDaoProvider).upsertReview(
-      ReviewsCompanion.insert(
-        reviewId: review.reviewId,
-        mediaId: review.mediaId,
-        rating: review.rating,
-        content: review.content,
-        ticketStyle: Value(next.dbValue),
-        watchedSummary: Value(review.watchedSummary),
-        isDeleted: Value(review.isDeleted),
-        updatedAt: DateTime.now().toUtc(),
-      ),
-    );
+    await ref
+        .read(reviewDaoProvider)
+        .upsertReview(
+          ReviewsCompanion.insert(
+            reviewId: review.reviewId,
+            mediaId: review.mediaId,
+            rating: review.rating,
+            content: review.content,
+            ticketStyle: Value(next.dbValue),
+            watchedSummary: Value(review.watchedSummary),
+            isDeleted: Value(review.isDeleted),
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
   }
 
   @override
@@ -60,12 +62,14 @@ class _ReviewsArchiveCardState extends ConsumerState<ReviewsArchiveCard> {
     final ticketsAsync = ref.watch(reviewTicketsProvider);
     final choices = ref.watch(reviewMediaChoicesProvider);
     final tickets = ticketsAsync.value ?? const <ReviewTicketItem>[];
-    final filtered = tickets.where((item) {
-      final style = TicketStyle.fromDb(item.review.ticketStyle);
-      if (_filter == 'light') return style == TicketStyle.light;
-      if (_filter == 'dark') return style == TicketStyle.dark;
-      return true;
-    }).toList(growable: false);
+    final filtered = tickets
+        .where((item) {
+          final style = TicketStyle.fromDb(item.review.ticketStyle);
+          if (_filter == 'light') return style == TicketStyle.light;
+          if (_filter == 'dark') return style == TicketStyle.dark;
+          return true;
+        })
+        .toList(growable: false);
 
     return StatsLedgerCard(
       key: const Key('stats-card-reviews'),
@@ -79,38 +83,43 @@ class _ReviewsArchiveCardState extends ConsumerState<ReviewsArchiveCard> {
               Expanded(
                 child: Wrap(
                   spacing: 6,
-                  children: <(String, String)>[
-                    ('all', '全部'),
-                    ('light', '骨白'),
-                    ('dark', '墨黑'),
-                  ].map((entry) {
-                    final active = _filter == entry.$1;
-                    return GestureDetector(
-                      key: Key('stats-reviews-filter-${entry.$1}'),
-                      onTap: () => setState(() => _filter = entry.$1),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active ? palette.accent : palette.surfaceAlt,
-                          border: Border.all(color: palette.line),
-                        ),
-                        child: Text(
-                          entry.$2,
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: active
-                                ? const Color(0xFFEAE5DA)
-                                : palette.text,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(growable: false),
+                  children:
+                      <(String, String)>[
+                            ('all', '全部'),
+                            ('light', '骨白'),
+                            ('dark', '墨黑'),
+                          ]
+                          .map((entry) {
+                            final active = _filter == entry.$1;
+                            return GestureDetector(
+                              key: Key('stats-reviews-filter-${entry.$1}'),
+                              onTap: () => setState(() => _filter = entry.$1),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? palette.accent
+                                      : palette.surfaceAlt,
+                                  border: Border.all(color: palette.line),
+                                ),
+                                child: Text(
+                                  entry.$2,
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: active
+                                        ? const Color(0xFFEAE5DA)
+                                        : palette.text,
+                                  ),
+                                ),
+                              ),
+                            );
+                          })
+                          .toList(growable: false),
                 ),
               ),
               const SizedBox(width: 8),

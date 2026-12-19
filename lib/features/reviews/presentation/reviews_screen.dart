@@ -40,18 +40,20 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
     final next = current == TicketStyle.light
         ? TicketStyle.dark
         : TicketStyle.light;
-    await ref.read(reviewDaoProvider).upsertReview(
-      ReviewsCompanion.insert(
-        reviewId: review.reviewId,
-        mediaId: review.mediaId,
-        rating: review.rating,
-        content: review.content,
-        ticketStyle: Value(next.dbValue),
-        watchedSummary: Value(review.watchedSummary),
-        isDeleted: Value(review.isDeleted),
-        updatedAt: DateTime.now().toUtc(),
-      ),
-    );
+    await ref
+        .read(reviewDaoProvider)
+        .upsertReview(
+          ReviewsCompanion.insert(
+            reviewId: review.reviewId,
+            mediaId: review.mediaId,
+            rating: review.rating,
+            content: review.content,
+            ticketStyle: Value(next.dbValue),
+            watchedSummary: Value(review.watchedSummary),
+            isDeleted: Value(review.isDeleted),
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
   }
 
   @override
@@ -185,19 +187,19 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                 ),
               ),
             ),
-            error: (err, _) => Text(
-              '票根读取异常：$err',
-              style: TextStyle(color: palette.accent),
-            ),
+            error: (err, _) =>
+                Text('票根读取异常：$err', style: TextStyle(color: palette.accent)),
             data: (items) {
-              final filtered = items.where((item) {
-                final style = TicketStyle.fromDb(item.review.ticketStyle);
-                return switch (_filter) {
-                  _TicketFilter.all => true,
-                  _TicketFilter.light => style == TicketStyle.light,
-                  _TicketFilter.dark => style == TicketStyle.dark,
-                };
-              }).toList(growable: false);
+              final filtered = items
+                  .where((item) {
+                    final style = TicketStyle.fromDb(item.review.ticketStyle);
+                    return switch (_filter) {
+                      _TicketFilter.all => true,
+                      _TicketFilter.light => style == TicketStyle.light,
+                      _TicketFilter.dark => style == TicketStyle.dark,
+                    };
+                  })
+                  .toList(growable: false);
 
               if (filtered.isEmpty) {
                 return Container(

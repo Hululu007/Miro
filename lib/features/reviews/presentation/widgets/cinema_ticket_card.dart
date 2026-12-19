@@ -154,9 +154,8 @@ class CinemaTicketCard extends StatelessWidget {
                                           size: 11,
                                           color: i < ratingStars
                                               ? palette.accent
-                                              : const Color(
-                                                  0xFF969696,
-                                                ).withValues(alpha: 0.3),
+                                              : const Color(0xFF969696)
+                                                    .withValues(alpha: 0.3),
                                         ),
                                       );
                                     }),
@@ -501,7 +500,26 @@ class _VerticalBarcodePainter extends CustomPainter {
   final Color color;
 
   static const List<double> _bars = <double>[
-    2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 1, 3, 2, 1, 2, 2, 1, 3, 1, 2,
+    2,
+    1,
+    3,
+    1,
+    1,
+    2,
+    3,
+    1,
+    2,
+    1,
+    1,
+    3,
+    2,
+    1,
+    2,
+    2,
+    1,
+    3,
+    1,
+    2,
   ];
 
   @override

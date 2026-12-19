@@ -170,7 +170,9 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
         rating: resolved.rating,
       );
       // 整行写回，避免只带部分字段的 companion 在 insertOnConflictUpdate 时丢必填列
-      final companion = item.toCompanion(false).copyWith(
+      final companion = item
+          .toCompanion(false)
+          .copyWith(
             title: Value(resolved.title),
             posterUrl: Value(resolved.posterUrl ?? item.posterUrl),
             totalEpisodes: Value(

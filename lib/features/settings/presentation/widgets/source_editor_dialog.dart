@@ -24,17 +24,11 @@ import '../../../sync/providers/sync_providers.dart';
 /// - 直接输入 GitHub / Raw `.json` 链接一键拉取导入
 /// - WebDAV 与网页嗅探源
 class SourceEditorDialog extends ConsumerStatefulWidget {
-  const SourceEditorDialog({
-    super.key,
-    this.existing,
-  });
+  const SourceEditorDialog({super.key, this.existing});
 
   final VideoSource? existing;
 
-  static Future<bool?> show(
-    BuildContext context, {
-    VideoSource? existing,
-  }) {
+  static Future<bool?> show(BuildContext context, {VideoSource? existing}) {
     return showDialog<bool>(
       context: context,
       barrierColor: const Color(0xD607090A),
@@ -104,7 +98,9 @@ class _SourceEditorDialogState extends ConsumerState<SourceEditorDialog> {
 
     try {
       final normalized = RuleSourceParser.normalizeRawJsonUrl(rawUrl);
-      final resp = await ref.read(reellogDioProvider).get<String>(
+      final resp = await ref
+          .read(reellogDioProvider)
+          .get<String>(
             normalized,
             options: Options(responseType: ResponseType.plain),
           );
@@ -272,44 +268,46 @@ class _SourceEditorDialogState extends ConsumerState<SourceEditorDialog> {
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: VideoSourceType.values.map((t) {
-                    final active = _type == t;
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _type = t;
-                          if (!isEdit) {
-                            _payloadCtrl.text = _templateFor(t);
-                          }
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active ? palette.accent : palette.bg,
-                          border: Border.all(
-                            color: active
-                                ? palette.accent
-                                : palette.borderStrong,
+                  children: VideoSourceType.values
+                      .map((t) {
+                        final active = _type == t;
+                        return GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _type = t;
+                              if (!isEdit) {
+                                _payloadCtrl.text = _templateFor(t);
+                              }
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active ? palette.accent : palette.bg,
+                              border: Border.all(
+                                color: active
+                                    ? palette.accent
+                                    : palette.borderStrong,
+                              ),
+                            ),
+                            child: Text(
+                              t.label,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: active
+                                    ? const Color(0xFFEAE5DA)
+                                    : palette.text,
+                              ),
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          t.label,
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: active
-                                ? const Color(0xFFEAE5DA)
-                                : palette.text,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(growable: false),
+                        );
+                      })
+                      .toList(growable: false),
                 ),
 
                 // 可选：从 GitHub / Raw URL 直接拉取 Kazumi 或 TVBox JSON

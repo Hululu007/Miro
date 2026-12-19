@@ -245,15 +245,17 @@ ChronicleSummary _computeChronicle(List<MediaItem> allMedia) {
   final totalDated = dated.length;
   final favPct = totalDated > 0 ? ((peakCount / totalDated) * 100).round() : 0;
 
-  final eras = bucketCounts.entries.map((e) {
-    final ratio = peakCount > 0 ? (e.value / peakCount) : 0.0;
-    return EraBucket(
-      label: e.key,
-      count: e.value,
-      ratio: ratio,
-      isPeak: peakCount > 0 && e.key == peakLabel,
-    );
-  }).toList(growable: false);
+  final eras = bucketCounts.entries
+      .map((e) {
+        final ratio = peakCount > 0 ? (e.value / peakCount) : 0.0;
+        return EraBucket(
+          label: e.key,
+          count: e.value,
+          ratio: ratio,
+          isPeak: peakCount > 0 && e.key == peakLabel,
+        );
+      })
+      .toList(growable: false);
 
   return ChronicleSummary(
     earliestTitle: earliest?.$1.title,

@@ -102,10 +102,7 @@ class _ReelShellState extends ConsumerState<ReelShell>
 
     final viewport = ColoredBox(
       color: palette.bg,
-      child: IndexedStack(
-        index: activeTab.index,
-        children: pages,
-      ),
+      child: IndexedStack(index: activeTab.index, children: pages),
     );
 
     return Scaffold(
@@ -140,10 +137,7 @@ class _ReelShellState extends ConsumerState<ReelShell>
 }
 
 class _PhoneBottomNav extends StatelessWidget {
-  const _PhoneBottomNav({
-    required this.activeTab,
-    required this.onSelect,
-  });
+  const _PhoneBottomNav({required this.activeTab, required this.onSelect});
 
   final ReelTab activeTab;
   final ValueChanged<ReelTab> onSelect;
@@ -155,9 +149,7 @@ class _PhoneBottomNav extends StatelessWidget {
       key: const Key('phone-bottom-nav'),
       decoration: BoxDecoration(
         color: palette.navBg,
-        border: Border(
-          top: BorderSide(color: palette.navBorder, width: 1),
-        ),
+        border: Border(top: BorderSide(color: palette.navBorder, width: 1)),
       ),
       child: SafeArea(
         top: false,
@@ -184,10 +176,7 @@ class _PhoneBottomNav extends StatelessWidget {
 }
 
 class _IpadNavigationRail extends StatelessWidget {
-  const _IpadNavigationRail({
-    required this.activeTab,
-    required this.onSelect,
-  });
+  const _IpadNavigationRail({required this.activeTab, required this.onSelect});
 
   final ReelTab activeTab;
   final ValueChanged<ReelTab> onSelect;
@@ -200,9 +189,7 @@ class _IpadNavigationRail extends StatelessWidget {
       width: 70,
       decoration: BoxDecoration(
         color: palette.navBg,
-        border: Border(
-          right: BorderSide(color: palette.navBorder, width: 1),
-        ),
+        border: Border(right: BorderSide(color: palette.navBorder, width: 1)),
       ),
       child: SafeArea(
         right: false,

@@ -123,9 +123,9 @@ class WatchTimerEngine {
     String Function()? idGenerator,
     this.onSliceSettled,
     this.onSleepSuspected,
-  })  : _clock = clock ?? (() => DateTime.now().toUtc()),
-        _idGenerator = idGenerator ?? (() => const Uuid().v4()),
-        _playbackSpeed = initialPlaybackSpeed {
+  }) : _clock = clock ?? (() => DateTime.now().toUtc()),
+       _idGenerator = idGenerator ?? (() => const Uuid().v4()),
+       _playbackSpeed = initialPlaybackSpeed {
     final startedAt = _nowUtc();
     _sessionOpenedAtUtc = startedAt;
     _activeSessionId = _idGenerator();
@@ -276,8 +276,11 @@ class WatchTimerEngine {
         _isInBackground = false;
         final awaySince = _earliestIdleAnchor();
         WatchSessionSlice? settled;
-        if (awaySince != null && now.difference(awaySince) >= sliceIdleThreshold) {
-          settled = _settleCurrentSegment(endTimeUtc: _lastActiveUtc ?? awaySince);
+        if (awaySince != null &&
+            now.difference(awaySince) >= sliceIdleThreshold) {
+          settled = _settleCurrentSegment(
+            endTimeUtc: _lastActiveUtc ?? awaySince,
+          );
           _awaitingNewSegmentOnResume = true;
         }
         _backgroundSinceUtc = null;

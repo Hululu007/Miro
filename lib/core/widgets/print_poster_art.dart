@@ -41,10 +41,7 @@ class PrintPosterArt extends StatelessWidget {
       );
     }
 
-    return PosterPrintFiltered(
-      enabled: applyPrintFilter,
-      child: content,
-    );
+    return PosterPrintFiltered(enabled: applyPrintFilter, child: content);
   }
 }
 
@@ -117,8 +114,9 @@ class _VectorPrintPoster extends StatelessWidget {
     String title,
     String? subtitle,
   ) {
-    final fallbackCaption =
-        (subtitle != null && subtitle.isNotEmpty) ? subtitle : 'REEL · ARCHIVE';
+    final fallbackCaption = (subtitle != null && subtitle.isNotEmpty)
+        ? subtitle
+        : 'REEL · ARCHIVE';
     return switch (key) {
       'frieren' => const _PosterVectorSpec(
         caption: 'FRIEREN · 2023',
@@ -200,10 +198,7 @@ class _VectorPrintPoster extends StatelessWidget {
 }
 
 class _PosterVectorSpec {
-  const _PosterVectorSpec({
-    required this.caption,
-    required this.svgBody,
-  });
+  const _PosterVectorSpec({required this.caption, required this.svgBody});
 
   final String caption;
   final String svgBody;

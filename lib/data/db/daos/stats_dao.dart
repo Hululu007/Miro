@@ -81,7 +81,11 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
     DateTime? endDate,
   }) async {
     final localEnd = (endDate ?? DateTime.now()).toLocal();
-    final endExclusive = DateTime(localEnd.year, localEnd.month, localEnd.day + 1);
+    final endExclusive = DateTime(
+      localEnd.year,
+      localEnd.month,
+      localEnd.day + 1,
+    );
     final startInclusive = DateTime(
       localEnd.year,
       localEnd.month,
@@ -166,12 +170,17 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
       final title = media?.title ?? s.mediaId;
 
       // 累计最久作品
-      wallByMedia[s.mediaId] = (wallByMedia[s.mediaId] ?? 0) + s.wallDurationSec;
+      wallByMedia[s.mediaId] =
+          (wallByMedia[s.mediaId] ?? 0) + s.wallDurationSec;
       titleByMedia[s.mediaId] = title;
 
       // 单日最长
       final localStart = s.startTime.toLocal();
-      final dayKey = DateTime(localStart.year, localStart.month, localStart.day);
+      final dayKey = DateTime(
+        localStart.year,
+        localStart.month,
+        localStart.day,
+      );
       wallByDay[dayKey] = (wallByDay[dayKey] ?? 0) + s.wallDurationSec;
 
       // 单次连看最久
@@ -255,17 +264,18 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
       (mediaByCat[category] ??= <String>{}).add(s.mediaId);
     }
 
-    final result = wallByCat.entries
-        .map(
-          (e) => CategorySplitItem(
-            category: e.key,
-            wallDurationSec: e.value,
-            distinctMediaCount: mediaByCat[e.key]?.length ?? 0,
-            sessionCount: sessionsByCat[e.key] ?? 0,
-          ),
-        )
-        .toList()
-      ..sort((a, b) => b.wallDurationSec.compareTo(a.wallDurationSec));
+    final result =
+        wallByCat.entries
+            .map(
+              (e) => CategorySplitItem(
+                category: e.key,
+                wallDurationSec: e.value,
+                distinctMediaCount: mediaByCat[e.key]?.length ?? 0,
+                sessionCount: sessionsByCat[e.key] ?? 0,
+              ),
+            )
+            .toList()
+          ..sort((a, b) => b.wallDurationSec.compareTo(a.wallDurationSec));
     return result;
   }
 
@@ -292,17 +302,19 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
     }
 
     final rows = await query.get();
-    final items = rows
-        .map(
-          (r) => DeviceSplitItem(
-            deviceType: r.read(watchSessions.deviceType) ??
-                ReelDeviceType.androidPhone.dbValue,
-            wallDurationSec: r.read(wallSum) ?? 0,
-            sessionCount: r.read(rowCount) ?? 0,
-          ),
-        )
-        .toList()
-      ..sort((a, b) => b.wallDurationSec.compareTo(a.wallDurationSec));
+    final items =
+        rows
+            .map(
+              (r) => DeviceSplitItem(
+                deviceType:
+                    r.read(watchSessions.deviceType) ??
+                    ReelDeviceType.androidPhone.dbValue,
+                wallDurationSec: r.read(wallSum) ?? 0,
+                sessionCount: r.read(rowCount) ?? 0,
+              ),
+            )
+            .toList()
+          ..sort((a, b) => b.wallDurationSec.compareTo(a.wallDurationSec));
     return items;
   }
 
@@ -405,10 +417,7 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
     int? limit,
   }) {
     final query = select(watchSessions).join([
-      leftOuterJoin(
-        mediaItems,
-        mediaItems.id.equalsExp(watchSessions.mediaId),
-      ),
+      leftOuterJoin(mediaItems, mediaItems.id.equalsExp(watchSessions.mediaId)),
     ]);
 
     if (from != null) {
@@ -418,9 +427,7 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
       query.where(watchSessions.startTime.isSmallerThanValue(to.toUtc()));
     }
 
-    query.orderBy(<OrderingTerm>[
-      OrderingTerm.desc(watchSessions.startTime),
-    ]);
+    query.orderBy(<OrderingTerm>[OrderingTerm.desc(watchSessions.startTime)]);
 
     if (limit != null) {
       query.limit(limit);

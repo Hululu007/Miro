@@ -14,21 +14,20 @@ import 'metadata_preferences.dart';
 /// - TMDB API v3 在用户配置 API Key 或 Bearer Read Access Token 后自动启用；
 /// - 并发检索双方并在网络不可用时优雅降级，不影响本地影库体验。
 class MetadataService {
-  MetadataService({
-    Dio? dio,
-    this.tmdbApiKey = '',
-    this.bangumiToken = '',
-  }) : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 6),
-                receiveTimeout: const Duration(seconds: 8),
-                headers: const <String, Object>{
-                  'User-Agent': 'ReelLog/1.0 (https://github.com/satakeaya63-source/Miro)',
-                  'Accept': 'application/json',
-                },
-              ),
-            );
+  MetadataService({Dio? dio, this.tmdbApiKey = '', this.bangumiToken = ''})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 6),
+              receiveTimeout: const Duration(seconds: 8),
+              headers: const <String, Object>{
+                'User-Agent':
+                    'ReelLog/1.0 (https://github.com/satakeaya63-source/Miro)',
+                'Accept': 'application/json',
+              },
+            ),
+          );
 
   static const String tmdbImageBase = 'https://image.tmdb.org/t/p/w500';
   static const String bangumiBaseUrl = 'https://api.bgm.tv';
@@ -55,9 +54,7 @@ class MetadataService {
     ];
 
     final settled = await Future.wait(
-      tasks.map(
-        (task) => task.catchError((_) => const <MetadataCandidate>[]),
-      ),
+      tasks.map((task) => task.catchError((_) => const <MetadataCandidate>[])),
     );
 
     final merged = <MetadataCandidate>[];
@@ -121,13 +118,15 @@ class MetadataService {
       final typeCode = (raw['type'] as num?)?.toInt() ?? 2;
       final dateStr = (raw['date'] as String?) ?? '';
       final year = dateStr.length >= 4 ? dateStr.substring(0, 4) : '';
-      final eps = (raw['eps'] as num?)?.toInt() ??
+      final eps =
+          (raw['eps'] as num?)?.toInt() ??
           (raw['total_episodes'] as num?)?.toInt() ??
           0;
       final images = raw['images'];
       String? poster;
       if (images is Map<String, dynamic>) {
-        poster = (images['large'] as String?) ??
+        poster =
+            (images['large'] as String?) ??
             (images['common'] as String?) ??
             (images['medium'] as String?);
       }
@@ -199,8 +198,9 @@ class MetadataService {
       final title = ((raw['title'] ?? raw['name']) as String?)?.trim() ?? '';
       if (title.isEmpty) continue;
       final origTitle =
-          ((raw['original_title'] ?? raw['original_name']) as String?)?.trim() ??
-              '';
+          ((raw['original_title'] ?? raw['original_name']) as String?)
+              ?.trim() ??
+          '';
       final dateStr =
           ((raw['release_date'] ?? raw['first_air_date']) as String?) ?? '';
       final year = dateStr.length >= 4 ? dateStr.substring(0, 4) : '';
@@ -246,14 +246,14 @@ class MetadataService {
     return results;
   }
 
-
   static const String _mobileUa =
       'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/131.0.0.0 Mobile Safari/537.36';
   static const String _desktopUa =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-  static const String _biliCookie = 'buvid3=3F4A1B2C-9D8E-4F7A-B6C5-D4E3F2A1B0C9infoc';
+  static const String _biliCookie =
+      'buvid3=3F4A1B2C-9D8E-4F7A-B6C5-D4E3F2A1B0C9infoc';
 
   static Map<String, dynamic>? _asMap(dynamic raw) {
     if (raw is Map<String, dynamic>) return raw;
@@ -330,8 +330,8 @@ class MetadataService {
       final category = isMovie
           ? MediaCategories.movie
           : (cardSub.contains('动画') || uri.contains('/anime/')
-              ? MediaCategories.animeJp
-              : MediaCategories.dramaCn);
+                ? MediaCategories.animeJp
+                : MediaCategories.dramaCn);
       results.add(
         MetadataCandidate(
           externalId: 'douban_$id',
@@ -372,19 +372,22 @@ class MetadataService {
           ),
         );
         final data = _asMap(response.data);
-        if (data == null || (data['title'] as String?)?.trim().isEmpty == true) {
+        if (data == null ||
+            (data['title'] as String?)?.trim().isEmpty == true) {
           continue;
         }
         final title = (data['title'] as String).trim();
         final pic = _asMap(data['pic']);
-        final poster = (pic?['large'] as String?) ??
+        final poster =
+            (pic?['large'] as String?) ??
             (pic?['normal'] as String?) ??
             (data['cover_url'] as String?) ??
             candidate.posterUrl;
         final ratingMap = _asMap(data['rating']);
         final durationList = data['durations'];
         final isMovie = kind == 'movie';
-        final episodes = (data['episodes_count'] as num?)?.toInt() ??
+        final episodes =
+            (data['episodes_count'] as num?)?.toInt() ??
             (durationList is List && durationList.isNotEmpty ? 1 : 0);
         return MetadataCandidate(
           externalId: candidate.externalId,
@@ -643,10 +646,18 @@ class MetadataService {
       List<MetadataCandidate> batch;
       try {
         batch = switch (site) {
-          MetadataSourceSite.douban => await searchDouban(trimmed, limit: limit),
-          MetadataSourceSite.bilibili =>
-            await searchBilibili(trimmed, limit: limit),
-          MetadataSourceSite.bangumi => await searchBangumi(trimmed, limit: limit),
+          MetadataSourceSite.douban => await searchDouban(
+            trimmed,
+            limit: limit,
+          ),
+          MetadataSourceSite.bilibili => await searchBilibili(
+            trimmed,
+            limit: limit,
+          ),
+          MetadataSourceSite.bangumi => await searchBangumi(
+            trimmed,
+            limit: limit,
+          ),
           MetadataSourceSite.tmdb => await searchTmdb(trimmed, limit: limit),
         };
       } catch (_) {
@@ -715,7 +726,9 @@ class MetadataService {
                     (pic?['large'] as String?) ?? (pic?['normal'] as String?),
                 totalEpisodes: isTv ? 0 : 1,
                 overview: cardSub,
-                rating: ratingMap != null ? _numToDouble(ratingMap['value']) : null,
+                rating: ratingMap != null
+                    ? _numToDouble(ratingMap['value'])
+                    : null,
                 emblemId: ReelEmblems.forSeed(title).id,
                 externalUrl: 'https://movie.douban.com/subject/$id/',
               ),
@@ -735,7 +748,8 @@ class MetadataService {
         },
         options: Options(
           headers: <String, Object>{
-            'User-Agent': 'ReelLog/1.0 (https://github.com/satakeaya63-source/Miro)',
+            'User-Agent':
+                'ReelLog/1.0 (https://github.com/satakeaya63-source/Miro)',
           },
         ),
       );
@@ -760,11 +774,14 @@ class MetadataService {
               title: name,
               category: MediaCategories.animeJp,
               year: date.length >= 4 ? date.substring(0, 4) : '',
-              posterUrl: (images?['large'] as String?) ??
+              posterUrl:
+                  (images?['large'] as String?) ??
                   (images?['common'] as String?),
               totalEpisodes: (item['eps'] as num?)?.toInt() ?? 0,
               overview: (item['summary'] as String?)?.trim() ?? '',
-              rating: ratingMap != null ? _numToDouble(ratingMap['score']) : null,
+              rating: ratingMap != null
+                  ? _numToDouble(ratingMap['score'])
+                  : null,
               emblemId: ReelEmblems.forSeed(name).id,
             ),
           );
@@ -803,7 +820,10 @@ class MetadataService {
     }
 
     // 联网模式下尝试查询 TMDB 关联推荐
-    if (allowRemote && hasTmdbKey && anchor != null && anchor.id.startsWith('tmdb_')) {
+    if (allowRemote &&
+        hasTmdbKey &&
+        anchor != null &&
+        anchor.id.startsWith('tmdb_')) {
       final parts = anchor.id.split('_');
       if (parts.length == 3 && int.tryParse(parts[2]) != null) {
         try {
@@ -814,7 +834,8 @@ class MetadataService {
           );
           if (remote != null) {
             return LibraryRecommendation(
-              title: '${remote.title}${remote.year.isNotEmpty ? ' · ${remote.year}' : ''}',
+              title:
+                  '${remote.title}${remote.year.isNotEmpty ? ' · ${remote.year}' : ''}',
               subtitle: remote.overview.isNotEmpty
                   ? remote.overview
                   : '${remote.category} · TMDB 关联推荐',
@@ -849,7 +870,8 @@ class MetadataService {
 
     return LibraryRecommendation(
       title: epHint,
-      subtitle: '${candidate.category} · ${MediaStatus.fromDb(candidate.status).label}',
+      subtitle:
+          '${candidate.category} · ${MediaStatus.fromDb(candidate.status).label}',
       reasonLabel: reason,
       localMedia: candidate,
     );
@@ -869,9 +891,7 @@ class MetadataService {
         if (!isBearer) 'api_key': key,
       },
       options: Options(
-        headers: <String, Object>{
-          if (isBearer) 'Authorization': 'Bearer $key',
-        },
+        headers: <String, Object>{if (isBearer) 'Authorization': 'Bearer $key'},
       ),
     );
     final data = response.data;

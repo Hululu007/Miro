@@ -71,10 +71,12 @@ class PendingSleepGuard {
         mediaTitle: decoded['mediaTitle'] as String,
         episodeLabel: (decoded['episodeLabel'] as String?) ?? '',
         startTimeUtc: DateTime.parse(decoded['startTimeUtc'] as String).toUtc(),
-        lastInteractionUtc:
-            DateTime.parse(decoded['lastInteractionUtc'] as String).toUtc(),
-        recordedEndTimeUtc:
-            DateTime.parse(decoded['recordedEndTimeUtc'] as String).toUtc(),
+        lastInteractionUtc: DateTime.parse(
+          decoded['lastInteractionUtc'] as String,
+        ).toUtc(),
+        recordedEndTimeUtc: DateTime.parse(
+          decoded['recordedEndTimeUtc'] as String,
+        ).toUtc(),
         wallDurationSec: (decoded['wallDurationSec'] as num).toInt(),
         playbackSpeed: (decoded['playbackSpeed'] as num).toDouble(),
       );

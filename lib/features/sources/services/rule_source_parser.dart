@@ -33,14 +33,15 @@ class ImportedSourceDraft {
 /// 3. **直链 / 静态测试流规则**：`streamUrl` / `stream_url` / `playUrl`。
 class RuleSourceParser {
   RuleSourceParser({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 8),
-                receiveTimeout: const Duration(seconds: 12),
-                responseType: ResponseType.plain,
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 8),
+              receiveTimeout: const Duration(seconds: 12),
+              responseType: ResponseType.plain,
+            ),
+          );
 
   final Dio _dio;
 
@@ -57,15 +58,21 @@ class RuleSourceParser {
     if (config == null) return const <SourceSearchResult>[];
 
     final headers = _extractHeaders(config);
-    final baseUrl = _readString(config, const <String>['baseURL', 'baseUrl', 'base_url']);
+    final baseUrl = _readString(config, const <String>[
+      'baseURL',
+      'baseUrl',
+      'base_url',
+    ]);
 
     // 1. 静态直链源（如自建 m3u8 / 公开测试流）
     final direct = _extractStaticDirectUrl(config);
     final hasKazumiApi = _isKazumiApiSearch(config);
-    final searchTemplate = _readString(
-      config,
-      const <String>['searchURL', 'searchUrl', 'search_url', 'api'],
-    );
+    final searchTemplate = _readString(config, const <String>[
+      'searchURL',
+      'searchUrl',
+      'search_url',
+      'api',
+    ]);
     if (direct != null && !hasKazumiApi && searchTemplate.isEmpty) {
       return <SourceSearchResult>[
         SourceSearchResult(
@@ -140,10 +147,7 @@ class RuleSourceParser {
       } else {
         response = await _dio.get<String>(
           requestUrl,
-          options: Options(
-            headers: headers,
-            responseType: ResponseType.plain,
-          ),
+          options: Options(headers: headers, responseType: ResponseType.plain),
         );
       }
     }
@@ -183,7 +187,11 @@ class RuleSourceParser {
     final config = parsePayloadMap(source.rulePayload);
     if (config == null) return detailOrSourceValue;
 
-    final baseUrl = _readString(config, const <String>['baseURL', 'baseUrl', 'base_url']);
+    final baseUrl = _readString(config, const <String>[
+      'baseURL',
+      'baseUrl',
+      'base_url',
+    ]);
     final headers = _extractHeaders(config);
 
     // 1. Kazumi API 选集模式
@@ -227,7 +235,10 @@ class RuleSourceParser {
         for (final ep in epNodes) {
           final href = _extractHrefFromXPathNode(ep);
           if (href != null && href.isNotEmpty) {
-            return _resolveUrl(href, baseUrl.isNotEmpty ? baseUrl : resolvedDetail);
+            return _resolveUrl(
+              href,
+              baseUrl.isNotEmpty ? baseUrl : resolvedDetail,
+            );
           }
         }
       }
@@ -256,17 +267,21 @@ class RuleSourceParser {
 
     for (final item in items) {
       if (item is! Map<String, dynamic>) continue;
-      final title = (item[titleField] ?? item['title'] ?? item['name'])
+      final title =
+          (item[titleField] ?? item['title'] ?? item['name'])
               ?.toString()
               .trim() ??
           '';
       if (title.isEmpty) continue;
 
       final rawUrlVal =
-          (item[urlField] ?? item['playUrl'] ?? item['streamUrl'] ?? item['url'])
-                  ?.toString()
-                  .trim() ??
-              '';
+          (item[urlField] ??
+                  item['playUrl'] ??
+                  item['streamUrl'] ??
+                  item['url'])
+              ?.toString()
+              .trim() ??
+          '';
       final epLabel =
           (item[epField] ?? item['episode'])?.toString().trim() ?? '正片';
 
@@ -301,24 +316,26 @@ class RuleSourceParser {
     if (doc.documentElement == null) return const <SourceSearchResult>[];
     final htmlXPath = HtmlXPath.node(doc.documentElement!);
 
-    final listXpath = _readString(
-      config,
-      const <String>['searchList', 'searchListXpath'],
-    );
-    final titleXpath = _readString(
-      config,
-      const <String>['searchName', 'titleXpath'],
-    );
-    final hrefXpath = _readString(
-      config,
-      const <String>['searchResult', 'hrefXpath'],
-    );
+    final listXpath = _readString(config, const <String>[
+      'searchList',
+      'searchListXpath',
+    ]);
+    final titleXpath = _readString(config, const <String>[
+      'searchName',
+      'titleXpath',
+    ]);
+    final hrefXpath = _readString(config, const <String>[
+      'searchResult',
+      'hrefXpath',
+    ]);
     final playXpath = _readString(config, const <String>['playUrlXpath']);
 
-    final effectiveTitleXpath =
-        titleXpath.isNotEmpty ? _normalizeRelativeXPath(titleXpath) : './/a';
-    final effectiveHrefXpath =
-        hrefXpath.isNotEmpty ? _normalizeRelativeXPath(hrefXpath) : './/a';
+    final effectiveTitleXpath = titleXpath.isNotEmpty
+        ? _normalizeRelativeXPath(titleXpath)
+        : './/a';
+    final effectiveHrefXpath = hrefXpath.isNotEmpty
+        ? _normalizeRelativeXPath(hrefXpath)
+        : './/a';
 
     final results = <SourceSearchResult>[];
 
@@ -329,9 +346,8 @@ class RuleSourceParser {
 
         // Kazumi 规则的 searchName 常写为 "//div/h2/a"（无 /text()）
         final titleResult = nodeXPath.query(effectiveTitleXpath);
-        final title = _extractTextFromQuery(titleResult) ??
-            node.text?.trim() ??
-            '';
+        final title =
+            _extractTextFromQuery(titleResult) ?? node.text?.trim() ?? '';
 
         // Kazumi 规则的 searchResult 常写为 "//div/h2/a"（无 /@href）
         final hrefResult = nodeXPath.query(effectiveHrefXpath);
@@ -459,7 +475,8 @@ class RuleSourceParser {
           if (rawSite is! Map) continue;
           final site = Map<String, dynamic>.from(rawSite);
           final api = (site['api'] as String?)?.trim() ?? '';
-          final name = (site['name'] as String?)?.trim() ??
+          final name =
+              (site['name'] as String?)?.trim() ??
               (site['key'] as String?)?.trim() ??
               '';
           if (name.isEmpty) continue;
@@ -613,7 +630,8 @@ class RuleSourceParser {
 
     for (final item in listItems) {
       final nameVal = evalKazumiJsonPathScalar(item, namePath)?.trim() ?? '';
-      final rawSrcVal = evalKazumiJsonPathScalar(item, sourcePath)?.trim() ?? '';
+      final rawSrcVal =
+          evalKazumiJsonPathScalar(item, sourcePath)?.trim() ?? '';
       if (nameVal.isEmpty) continue;
 
       String effectiveSource = rawSrcVal;
@@ -630,7 +648,8 @@ class RuleSourceParser {
           : null;
       String? resolvedStream;
 
-      if (resolvedPage != null && StreamUrlSniffer.isMediaStreamUrl(resolvedPage)) {
+      if (resolvedPage != null &&
+          StreamUrlSniffer.isMediaStreamUrl(resolvedPage)) {
         resolvedStream = resolvedPage;
         resolvedPage = null;
       } else if (config['chapterMode'] == 'api' &&
@@ -711,9 +730,11 @@ class RuleSourceParser {
     String? episodeUrl;
     final format = (chapterConfig['format'] as String?) ?? 'nested';
     if (format == 'delimited') {
-      final urlsPath = (chapterConfig['episodeUrlsPath'] ??
-          chapterConfig['urlsPath'] ??
-          r'$.list[0].vod_play_url') as String;
+      final urlsPath =
+          (chapterConfig['episodeUrlsPath'] ??
+                  chapterConfig['urlsPath'] ??
+                  r'$.list[0].vod_play_url')
+              as String;
       final roadSep = (chapterConfig['roadSeparator'] as String?) ?? r'$$$';
       final epSep = (chapterConfig['episodeSeparator'] as String?) ?? '#';
       final nameUrlSep = (chapterConfig['nameUrlSeparator'] as String?) ?? r'$';
@@ -728,7 +749,9 @@ class RuleSourceParser {
       final roadsPath = (chapterConfig['roadsPath'] as String?) ?? '';
       final episodesPath = (chapterConfig['episodesPath'] as String?) ?? '';
       final epUrlPath = (chapterConfig['episodeUrlPath'] as String?) ?? '';
-      if (roadsPath.isNotEmpty && episodesPath.isNotEmpty && epUrlPath.isNotEmpty) {
+      if (roadsPath.isNotEmpty &&
+          episodesPath.isNotEmpty &&
+          epUrlPath.isNotEmpty) {
         final roads = evalKazumiJsonPathList(decoded, roadsPath);
         if (roads.isNotEmpty) {
           final eps = evalKazumiJsonPathList(roads.first, episodesPath);
@@ -1017,7 +1040,9 @@ class RuleSourceParser {
     Map<String, dynamic> map,
     VideoSourceType fallback,
   ) {
-    if (map.containsKey('username') && map.containsKey('url') && !map.containsKey('searchURL')) {
+    if (map.containsKey('username') &&
+        map.containsKey('url') &&
+        !map.containsKey('searchURL')) {
       return VideoSourceType.webdav;
     }
     return fallback;
@@ -1066,7 +1091,8 @@ class RuleSourceParser {
       if (current is Map<String, dynamic> && current.containsKey(segment)) {
         current = current[segment];
       } else {
-        current = root['list'] ?? root['data'] ?? root['items'] ?? root['results'];
+        current =
+            root['list'] ?? root['data'] ?? root['items'] ?? root['results'];
         break;
       }
     }

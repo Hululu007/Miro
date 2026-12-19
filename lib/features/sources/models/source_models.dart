@@ -34,7 +34,8 @@ class SourceSearchResult {
 
   final int? latencyMs;
 
-  bool get isDirectPlayable => streamUrl != null && streamUrl!.trim().isNotEmpty;
+  bool get isDirectPlayable =>
+      streamUrl != null && streamUrl!.trim().isNotEmpty;
 }
 
 /// 单个影视源测速结果

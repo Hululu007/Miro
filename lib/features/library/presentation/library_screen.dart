@@ -20,6 +20,7 @@ import '../../player/presentation/reel_playback_launcher.dart';
 import '../../sources/models/source_models.dart';
 import '../../sources/presentation/webview_sniffer_screen.dart';
 import '../../sync/providers/sync_providers.dart';
+import 'discover_catalog_panel.dart';
 import '../providers/library_providers.dart';
 import '../services/metadata_models.dart';
 import 'widgets/library_online_results_panel.dart';
@@ -434,6 +435,58 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final gridColumns = isWide ? 4 : 2;
     final existingIds = allMedia.map((m) => m.id).toSet();
 
+    if (mode == 'discover') {
+      return SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      '片库 · 12 万+ 部',
+                      style: TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: palette.text,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    key: const Key('library-mode-library'),
+                    onTap: () => ref
+                        .read(libraryModeProvider.notifier)
+                        .select('library'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: palette.borderStrong),
+                      ),
+                      child: Text(
+                        '← 回影库',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 10.5,
+                          color: palette.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Expanded(child: DiscoverCatalogPanel()),
+          ],
+        ),
+      );
+    }
+
     if (mode == 'bilibili') {
       return SafeArea(
         bottom: false,
@@ -529,6 +582,31 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    GestureDetector(
+                      key: const Key('library-mode-discover'),
+                      onTap: () => ref
+                          .read(libraryModeProvider.notifier)
+                          .select('discover'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: palette.accent),
+                        ),
+                        child: Text(
+                          '发现 ↗',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: palette.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     GestureDetector(
                       key: const Key('library-mode-bilibili'),
                       onTap: () => ref

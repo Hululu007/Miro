@@ -52,10 +52,7 @@ class ReviewTicketItem {
 /// 撰写影评时自动带入的单部作品上下文（观影起止日期、总耗时、快门时间戳笔记）
 @immutable
 class MediaReviewContext {
-  const MediaReviewContext({
-    required this.summary,
-    required this.notes,
-  });
+  const MediaReviewContext({required this.summary, required this.notes});
 
   final MediaWatchSummary summary;
   final List<TimestampNote> notes;
@@ -132,13 +129,11 @@ final reviewMediaChoicesProvider = Provider<List<MediaItem>>((ref) {
 });
 
 /// 按作品 ID 拉取观影摘要与快门时间戳笔记，供印制票根弹窗自动带入
-final mediaReviewContextProvider =
-    FutureProvider.autoDispose.family<MediaReviewContext, String>(
-      (ref, mediaId) async {
-        final statsDao = ref.watch(statsDaoProvider);
-        final noteDao = ref.watch(noteDaoProvider);
-        final summary = await statsDao.getMediaWatchSummary(mediaId);
-        final notes = await noteDao.getByMediaId(mediaId);
-        return MediaReviewContext(summary: summary, notes: notes);
-      },
-    );
+final mediaReviewContextProvider = FutureProvider.autoDispose
+    .family<MediaReviewContext, String>((ref, mediaId) async {
+      final statsDao = ref.watch(statsDaoProvider);
+      final noteDao = ref.watch(noteDaoProvider);
+      final summary = await statsDao.getMediaWatchSummary(mediaId);
+      final notes = await noteDao.getByMediaId(mediaId);
+      return MediaReviewContext(summary: summary, notes: notes);
+    });

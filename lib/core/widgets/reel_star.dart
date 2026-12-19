@@ -5,11 +5,7 @@ import '../theme/reel_palette.dart';
 
 /// 四芒星矢量图标（对应 prototype.html 的 star4）
 class ReelStar extends StatelessWidget {
-  const ReelStar({
-    super.key,
-    this.size = 11,
-    this.color,
-  });
+  const ReelStar({super.key, this.size = 11, this.color});
 
   final double size;
   final Color? color;
@@ -34,11 +30,7 @@ class ReelStar extends StatelessWidget {
 
 /// 剧场印章式细框标签（对应 prototype.html `.index-box`）
 class ReelIndexBox extends StatelessWidget {
-  const ReelIndexBox({
-    super.key,
-    required this.text,
-    this.accent = false,
-  });
+  const ReelIndexBox({super.key, required this.text, this.accent = false});
 
   final String text;
   final bool accent;

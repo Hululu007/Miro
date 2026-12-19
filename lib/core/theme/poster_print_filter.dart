@@ -26,12 +26,18 @@ class PosterPrintFilter {
     final double baseTranslate = 128.0 * (1.0 - contrast);
 
     // 3. 主题微染色通道增益（向当前主题主色与骨白纸面轻微收敛）
-    final (double rGain, double gGain, double bGain, double rBias, double gBias, double bBias) =
-        switch (palette.themeType) {
-          ReelThemeType.rusty => (1.04, 0.99, 0.94, 4.0, 1.0, -3.0),
-          ReelThemeType.cobalt => (0.96, 0.99, 1.07, -2.0, 0.0, 6.0),
-          ReelThemeType.silent => (1.01, 1.00, 0.98, 2.0, 1.0, 0.0),
-        };
+    final (
+      double rGain,
+      double gGain,
+      double bGain,
+      double rBias,
+      double gBias,
+      double bBias,
+    ) = switch (palette.themeType) {
+      ReelThemeType.rusty => (1.04, 0.99, 0.94, 4.0, 1.0, -3.0),
+      ReelThemeType.cobalt => (0.96, 0.99, 1.07, -2.0, 0.0, 6.0),
+      ReelThemeType.silent => (1.01, 1.00, 0.98, 2.0, 1.0, 0.0),
+    };
 
     return <double>[
       (sr + sat) * contrast * rGain,

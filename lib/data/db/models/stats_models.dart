@@ -159,10 +159,7 @@ class LongestMediaRecord {
 /// 单项纪录：单日观影最长
 @immutable
 class LongestDayRecord {
-  const LongestDayRecord({
-    required this.date,
-    required this.totalWallSec,
-  });
+  const LongestDayRecord({required this.date, required this.totalWallSec});
 
   final DateTime date;
   final int totalWallSec;

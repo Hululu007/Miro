@@ -151,8 +151,9 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
     final defaultDuration = _resolveFallbackDuration();
 
     try {
-      final enabledSources =
-          await ref.read(sourceDaoProvider).getEnabledSources();
+      final enabledSources = await ref
+          .read(sourceDaoProvider)
+          .getEnabledSources();
       if (mounted && enabledSources.isNotEmpty) {
         setState(() {
           _sources = enabledSources;
@@ -227,7 +228,9 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
     if (pending == null || pending.mediaId != widget.mediaItem.id) return;
 
     // 仅在场次已落库或用户从疑似睡着状态唤醒触碰屏幕时核对
-    final stored = await ref.read(sessionDaoProvider).getById(pending.sessionId);
+    final stored = await ref
+        .read(sessionDaoProvider)
+        .getById(pending.sessionId);
     if (stored == null || !mounted) return;
 
     _sleepDialogOpen = true;
@@ -245,13 +248,15 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
     final nextStatus = currentStatus == MediaStatus.wishlist
         ? MediaStatus.watching
         : null;
-    await ref.read(mediaDaoProvider).updatePlaybackProgress(
-      mediaId: widget.mediaItem.id,
-      currentEpisode: widget.mediaItem.currentEpisode,
-      currentEpTitle: widget.mediaItem.currentEpTitle,
-      lastPositionSec: positionSec < 0 ? 0 : positionSec,
-      status: nextStatus,
-    );
+    await ref
+        .read(mediaDaoProvider)
+        .updatePlaybackProgress(
+          mediaId: widget.mediaItem.id,
+          currentEpisode: widget.mediaItem.currentEpisode,
+          currentEpTitle: widget.mediaItem.currentEpTitle,
+          lastPositionSec: positionSec < 0 ? 0 : positionSec,
+          status: nextStatus,
+        );
   }
 
   void _onUserTouch() {
@@ -276,7 +281,9 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
     _speedIndex = (_speedIndex + 1) % _speedOptions.length;
     final nextRate = _speedOptions[_speedIndex];
     await _engine.setRate(nextRate);
-    _showBanner('倍速 ${nextRate.toStringAsFixed(nextRate == 1.25 ? 2 : 1)}x · 物理耗时独立精确统计');
+    _showBanner(
+      '倍速 ${nextRate.toStringAsFixed(nextRate == 1.25 ? 2 : 1)}x · 物理耗时独立精确统计',
+    );
   }
 
   Future<void> _openSourceSwitcher() async {
@@ -301,8 +308,9 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
         title: widget.mediaItem.title,
       ),
       onSniffHit: (hit) async {
-        final resolvedUrl =
-            await ref.read(sourceAggregatorProvider).resolvePlayPageForHit(hit);
+        final resolvedUrl = await ref
+            .read(sourceAggregatorProvider)
+            .resolvePlayPageForHit(hit);
         if (!mounted) return null;
         return WebViewSnifferScreen.open(
           context: context,
@@ -381,17 +389,19 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
     if (noteText == null || !mounted) return;
 
     final noteId = const Uuid().v4();
-    await ref.read(noteDaoProvider).addNote(
-      TimestampNotesCompanion.insert(
-        noteId: noteId,
-        mediaId: widget.mediaItem.id,
-        episodeNum: Value(widget.mediaItem.currentEpisode),
-        mediaTimestampSec: frozenPositionSec,
-        noteText: noteText,
-        snapshotPath: Value(snapshotPath),
-        createdAt: DateTime.now().toUtc(),
-      ),
-    );
+    await ref
+        .read(noteDaoProvider)
+        .addNote(
+          TimestampNotesCompanion.insert(
+            noteId: noteId,
+            mediaId: widget.mediaItem.id,
+            episodeNum: Value(widget.mediaItem.currentEpisode),
+            mediaTimestampSec: frozenPositionSec,
+            noteText: noteText,
+            snapshotPath: Value(snapshotPath),
+            createdAt: DateTime.now().toUtc(),
+          ),
+        );
     final syncController = ref.read(cloudSyncControllerProvider.notifier);
     unawaited(syncController.markDirtyAndSilentPush('note_$noteId'));
     if (snapshotPath != null) {
@@ -518,7 +528,8 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
     final notes = notesAsync.value ?? const <TimestampNote>[];
     final timerState = _timerEngine.state;
     final epBadge = _meta.resolveEpisodeBadge(widget.mediaItem.currentEpisode);
-    final epLine = widget.mediaItem.currentEpTitle != null &&
+    final epLine =
+        widget.mediaItem.currentEpTitle != null &&
             widget.mediaItem.currentEpTitle!.trim().isNotEmpty
         ? '$epBadge · ${widget.mediaItem.currentEpTitle!.trim()}'
         : epBadge;
@@ -857,8 +868,8 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
                                         value: _formatRate(_snapshot.rate),
                                         subLabel:
                                             timerState.settledSlicesCount > 0
-                                                ? '已切片 ${timerState.settledSlicesCount}'
-                                                : 'TAKE · ${widget.takeCount}',
+                                            ? '已切片 ${timerState.settledSlicesCount}'
+                                            : 'TAKE · ${widget.takeCount}',
                                         valueKey: const Key('player-speed-val'),
                                         labelColor: palette.bronze,
                                         valueColor: palette.bronze,
@@ -1182,8 +1193,8 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
   }
 }
 
-final _mediaNotesProvider =
-    StreamProvider.autoDispose.family<List<TimestampNote>, String>(
+final _mediaNotesProvider = StreamProvider.autoDispose
+    .family<List<TimestampNote>, String>(
       (ref, mediaId) => ref.watch(noteDaoProvider).watchByMediaId(mediaId),
     );
 
@@ -1332,9 +1343,8 @@ class _PlaybackProgressBar extends StatelessWidget {
                       children: <Widget>[
                         Positioned.fill(
                           child: ColoredBox(
-                            color: const Color(
-                              0xFFEAE5DA,
-                            ).withValues(alpha: 0.2),
+                            color: const Color(0xFFEAE5DA)
+                                .withValues(alpha: 0.2),
                           ),
                         ),
                         FractionallySizedBox(
@@ -1355,9 +1365,7 @@ class _PlaybackProgressBar extends StatelessWidget {
                               top: -2,
                               bottom: -2,
                               width: 3,
-                              child: const ColoredBox(
-                                color: Color(0xFFEAE5DA),
-                              ),
+                              child: const ColoredBox(color: Color(0xFFEAE5DA)),
                             );
                           }),
                       ],

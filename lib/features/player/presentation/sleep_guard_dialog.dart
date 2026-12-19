@@ -46,10 +46,13 @@ class SleepGuardDialog extends StatelessWidget {
           record: record,
           onApplyCorrection: (targetWallSec) async {
             final safeWall = targetWallSec.clamp(1, record.wallDurationSec);
-            final safeMedia =
-                (safeWall * record.playbackSpeed).round().clamp(1, 8640000);
-            final correctedEnd =
-                record.startTimeUtc.add(Duration(seconds: safeWall));
+            final safeMedia = (safeWall * record.playbackSpeed).round().clamp(
+              1,
+              8640000,
+            );
+            final correctedEnd = record.startTimeUtc.add(
+              Duration(seconds: safeWall),
+            );
             await sessionDao.correctSessionEndTime(
               sessionId: record.sessionId,
               correctedEndTime: correctedEnd,
@@ -208,9 +211,7 @@ class SleepGuardDialog extends StatelessWidget {
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: Color(0xFFEAE5DA),
-                      fontFeatures: <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
+                      fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -218,38 +219,42 @@ class SleepGuardDialog extends StatelessWidget {
               if (quickTrims.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),
                 Row(
-                  children: quickTrims.map((minutes) {
-                    final trimmed = record.wallDurationSec - minutes * 60;
-                    return Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: minutes == quickTrims.last ? 0 : 6,
-                        ),
-                        child: GestureDetector(
-                          onTap: () => onApplyCorrection(trimmed),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: palette.borderStrong,
-                                width: 1,
-                              ),
-                              color: palette.bg,
+                  children: quickTrims
+                      .map((minutes) {
+                        final trimmed = record.wallDurationSec - minutes * 60;
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: minutes == quickTrims.last ? 0 : 6,
                             ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '减去 ${minutes}m',
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 10.5,
-                                color: palette.text,
+                            child: GestureDetector(
+                              onTap: () => onApplyCorrection(trimmed),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: palette.borderStrong,
+                                    width: 1,
+                                  ),
+                                  color: palette.bg,
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  '减去 ${minutes}m',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 10.5,
+                                    color: palette.text,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                    );
-                  }).toList(growable: false),
+                        );
+                      })
+                      .toList(growable: false),
                 ),
               ],
               const SizedBox(height: 8),

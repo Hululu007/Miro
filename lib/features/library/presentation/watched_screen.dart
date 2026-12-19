@@ -35,9 +35,7 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
         content: TextField(
           key: const Key('watched-tags-input'),
           controller: ctrl,
-          decoration: const InputDecoration(
-            hintText: '逗号分隔，例如：治愈，二刷，神作',
-          ),
+          decoration: const InputDecoration(hintText: '逗号分隔，例如：治愈，二刷，神作'),
         ),
         actions: <Widget>[
           TextButton(
@@ -59,13 +57,15 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
         .where((e) => e.isNotEmpty)
         .toSet()
         .toList(growable: false);
-    await ref.read(mediaDaoProvider).upsertMedia(
-      MediaItemsCompanion(
-        id: Value(item.id),
-        metaJson: Value(meta.copyWith(tags: tags).toJsonString()),
-        updatedAt: Value(DateTime.now().toUtc()),
-      ),
-    );
+    await ref
+        .read(mediaDaoProvider)
+        .upsertMedia(
+          MediaItemsCompanion(
+            id: Value(item.id),
+            metaJson: Value(meta.copyWith(tags: tags).toJsonString()),
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
     if (mounted) setState(() {});
   }
 
@@ -88,16 +88,15 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
               final totals = <String, int>{};
               final lastAt = <String, DateTime>{};
               for (final s in sessions) {
-                totals[s.mediaId] = (totals[s.mediaId] ?? 0) + s.wallDurationSec;
+                totals[s.mediaId] =
+                    (totals[s.mediaId] ?? 0) + s.wallDurationSec;
                 if (lastAt[s.mediaId] == null ||
                     s.startTime.isAfter(lastAt[s.mediaId]!)) {
                   lastAt[s.mediaId] = s.startTime;
                 }
               }
               final media = mediaSnap.data ?? const <MediaItem>[];
-              var watched = media
-                  .where((m) => (totals[m.id] ?? 0) > 0)
-                  .toList()
+              var watched = media.where((m) => (totals[m.id] ?? 0) > 0).toList()
                 ..sort(
                   (a, b) => (lastAt[b.id] ?? DateTime(1970)).compareTo(
                     lastAt[a.id] ?? DateTime(1970),
@@ -105,13 +104,14 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
                 );
               final allTags = <String>{
                 for (final m in watched) ...MediaMeta.parse(m.metaJson).tags,
-              }.toList()
-                ..sort();
+              }.toList()..sort();
               if (_tag != null && !allTags.contains(_tag)) {
                 _tag = null;
               }
               if (_category != '全部') {
-                watched = watched.where((m) => m.category == _category).toList();
+                watched = watched
+                    .where((m) => m.category == _category)
+                    .toList();
               }
               if (_tag != null) {
                 watched = watched
@@ -168,49 +168,50 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: <String>[
-                        '全部',
-                        MediaCategories.animeJp,
-                        MediaCategories.animeUs,
-                        MediaCategories.dramaCn,
-                        MediaCategories.movie,
-                      ]
-                          .map(
-                            (c) => Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: GestureDetector(
-                                key: Key('watched-cat-$c'),
-                                onTap: () => setState(() => _category = c),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 11,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _category == c
-                                        ? palette.accent
-                                        : Colors.transparent,
-                                    border: Border.all(
-                                      color: _category == c
-                                          ? palette.accent
-                                          : palette.borderStrong,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    c,
-                                    style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 11,
-                                      color: _category == c
-                                          ? const Color(0xFFEAE5DA)
-                                          : palette.text,
+                      children:
+                          <String>[
+                                '全部',
+                                MediaCategories.animeJp,
+                                MediaCategories.animeUs,
+                                MediaCategories.dramaCn,
+                                MediaCategories.movie,
+                              ]
+                              .map(
+                                (c) => Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: GestureDetector(
+                                    key: Key('watched-cat-$c'),
+                                    onTap: () => setState(() => _category = c),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _category == c
+                                            ? palette.accent
+                                            : Colors.transparent,
+                                        border: Border.all(
+                                          color: _category == c
+                                              ? palette.accent
+                                              : palette.borderStrong,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        c,
+                                        style: TextStyle(
+                                          fontFamily: 'monospace',
+                                          fontSize: 11,
+                                          color: _category == c
+                                              ? const Color(0xFFEAE5DA)
+                                              : palette.text,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          )
-                          .toList(growable: false),
+                              )
+                              .toList(growable: false),
                     ),
                   ),
                   if (allTags.isNotEmpty) ...<Widget>[
@@ -293,7 +294,8 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
                                   subtitle: meta.year,
                                   posterUrl: item.posterUrl,
                                   posterKey: meta.posterKey,
-                                  applyPrintFilter: appearance.posterPrintFilter,
+                                  applyPrintFilter:
+                                      appearance.posterPrintFilter,
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -375,12 +377,12 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
                                           ),
                                         ),
                                         GestureDetector(
-                                          key: Key('watched-edit-tags-${item.id}'),
+                                          key: Key(
+                                            'watched-edit-tags-${item.id}',
+                                          ),
                                           onTap: () => _editTags(item, meta),
                                           child: Text(
-                                            meta.tags.isEmpty
-                                                ? '+ 打标签'
-                                                : '改标签',
+                                            meta.tags.isEmpty ? '+ 打标签' : '改标签',
                                             style: TextStyle(
                                               fontFamily: 'monospace',
                                               fontSize: 10,

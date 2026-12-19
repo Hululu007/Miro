@@ -34,8 +34,7 @@ class ActionClapperData {
 
   String get formattedTake => 'TAKE · ${takeCount < 1 ? 1 : takeCount}';
 
-  String get formattedStartTime =>
-      DurationFormatter.formatClockTime(startTime);
+  String get formattedStartTime => DurationFormatter.formatClockTime(startTime);
 }
 
 /// 全局「ACTION」先锋版画场记板 OverlayEntry 控制器
@@ -191,17 +190,14 @@ class _ActionClapperStageState extends State<_ActionClapperStage>
     HapticFeedback.heavyImpact();
 
     _snapController.value = _dragProgress.clamp(0.0, 1.0);
-    _snapController.animateTo(
-      1.0,
-      curve: const Cubic(0.22, 1, 0.36, 1),
-    );
-    _wipeController.animateTo(
-      1.0,
-      curve: const Cubic(0.22, 1, 0.36, 1),
-    );
+    _snapController.animateTo(1.0, curve: const Cubic(0.22, 1, 0.36, 1));
+    _wipeController.animateTo(1.0, curve: const Cubic(0.22, 1, 0.36, 1));
 
     final wipeHoldMs =
-        math.max(widget.snapDuration.inMilliseconds, widget.wipeDuration.inMilliseconds) +
+        math.max(
+          widget.snapDuration.inMilliseconds,
+          widget.wipeDuration.inMilliseconds,
+        ) +
         60;
     _openPlayerTimer = Timer(Duration(milliseconds: wipeHoldMs), () {
       if (!mounted) return;
@@ -239,7 +235,11 @@ class _ActionClapperStageState extends State<_ActionClapperStage>
   }
 
   String _buildBackgroundGeometrySvg(Color accent) {
-    final hex = accent.toARGB32().toRadixString(16).padLeft(8, '0').substring(2);
+    final hex = accent
+        .toARGB32()
+        .toRadixString(16)
+        .padLeft(8, '0')
+        .substring(2);
     return '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice">
   <line x1="0" y1="36" x2="360" y2="36" stroke="#EAE5DA" stroke-width="0.6" stroke-dasharray="4 4"/>

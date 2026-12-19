@@ -67,11 +67,7 @@ class HomeLowerStage extends StatelessWidget {
           else
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                hero,
-                const SizedBox(height: 14),
-                schedule,
-              ],
+              children: <Widget>[hero, const SizedBox(height: 14), schedule],
             ),
         ],
       ),
@@ -95,9 +91,7 @@ class _IndustrialRulerBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(bottom: 5),
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: palette.line, width: 1),
-        ),
+        border: Border(bottom: BorderSide(color: palette.line, width: 1)),
       ),
       child: Row(
         children: <Widget>[
@@ -170,8 +164,9 @@ class _ProgramHero extends StatelessWidget {
       globalEmblemId: globalEmblemId,
     );
 
-    final catStamp =
-        meta.year.isNotEmpty ? '${meta.year} · ${item.category}' : item.category;
+    final catStamp = meta.year.isNotEmpty
+        ? '${meta.year} · ${item.category}'
+        : item.category;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -489,9 +484,7 @@ class _TheaterPlaybill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(top: 9),
       decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: palette.line, width: 1),
-        ),
+        border: Border(top: BorderSide(color: palette.line, width: 1)),
       ),
       child: Stack(
         clipBehavior: Clip.none,
@@ -597,7 +590,8 @@ class _PlaybillRow extends StatelessWidget {
       preferredEmblemId: meta.emblemId,
       globalEmblemId: globalEmblemId,
     );
-    final tag = meta.playbillTag ??
+    final tag =
+        meta.playbillTag ??
         '${item.category} · ${meta.resolveEpisodeBadge(item.currentEpisode)}';
 
     return InkWell(

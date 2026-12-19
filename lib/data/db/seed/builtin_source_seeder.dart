@@ -93,8 +93,7 @@ class BuiltInSourceSeeder {
       'name': '红牛资源（内置）',
       'key': 'hongniu',
       'baseUrl': 'https://www.hongniuzy2.com/api.php/provide/vod/',
-      'searchUrl':
-          'https://www.hongniuzy2.com/api.php/provide/vod/?ac=detail&wd={keyword}',
+      'searchUrl': 'https://www.hongniuzy2.com/api.php/provide/vod/?ac=detail&wd={keyword}',
       'listPath': 'list',
       'titleField': 'vod_name',
       'urlField': 'vod_play_url',

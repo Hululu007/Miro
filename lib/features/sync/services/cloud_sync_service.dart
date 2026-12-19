@@ -23,13 +23,14 @@ class CloudSyncService {
     required this.crypto,
     required this.snapshotQueue,
     Dio? dio,
-  }) : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 6),
-                receiveTimeout: const Duration(seconds: 12),
-              ),
-            );
+  }) : _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 6),
+               receiveTimeout: const Duration(seconds: 12),
+             ),
+           );
 
   final AppDatabase db;
   final SyncCryptoService crypto;
@@ -37,11 +38,11 @@ class CloudSyncService {
   final Dio _dio;
 
   Options get _jsonOptions => Options(
-        headers: const <String, Object>{
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-      );
+    headers: const <String, Object>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    },
+  );
 
   /// 1. 冷启动极速校验云端最新版本号
   Future<int> fetchRemoteVersion({
@@ -174,7 +175,8 @@ class CloudSyncService {
               'episode_num': n.episodeNum,
               'media_timestamp_sec': n.mediaTimestampSec,
               'note_text': n.noteText,
-              'has_snapshot': (n.snapshotPath != null &&
+              'has_snapshot':
+                  (n.snapshotPath != null &&
                       n.snapshotPath!.trim().isNotEmpty) ||
                   snapshotQueue.hasCloudSnapshot(n.noteId),
               'created_at': n.createdAt.toUtc().toIso8601String(),
@@ -211,7 +213,8 @@ class CloudSyncService {
       throw const FormatException('Cloudflare Worker /push 返回格式异常');
     }
     final newVer = (data['version'] as num?)?.toInt() ?? 0;
-    final totalRecords = media.length +
+    final totalRecords =
+        media.length +
         sessions.length +
         reviews.length +
         notes.length +
@@ -298,11 +301,13 @@ class CloudSyncService {
             posterUrl: Value(raw['poster_url'] as String?),
             status: Value((raw['status'] as String?) ?? 'wishlist'),
             totalEpisodes: Value((raw['total_episodes'] as num?)?.toInt() ?? 0),
-            currentEpisode:
-                Value((raw['current_episode'] as num?)?.toInt() ?? 0),
+            currentEpisode: Value(
+              (raw['current_episode'] as num?)?.toInt() ?? 0,
+            ),
             currentEpTitle: Value(raw['current_ep_title'] as String?),
-            lastPositionSec:
-                Value((raw['last_position_sec'] as num?)?.toInt() ?? 0),
+            lastPositionSec: Value(
+              (raw['last_position_sec'] as num?)?.toInt() ?? 0,
+            ),
             airWeekday: Value((raw['air_weekday'] as num?)?.toInt()),
             metaJson: Value((raw['meta_json'] as String?) ?? '{}'),
             updatedAt: updatedAt,
@@ -342,8 +347,9 @@ class CloudSyncService {
             endTime: endTime,
             wallDurationSec: (raw['wall_duration_sec'] as num?)?.toInt() ?? 0,
             mediaDurationSec: (raw['media_duration_sec'] as num?)?.toInt() ?? 0,
-            playbackSpeed:
-                Value((raw['playback_speed'] as num?)?.toDouble() ?? 1.0),
+            playbackSpeed: Value(
+              (raw['playback_speed'] as num?)?.toDouble() ?? 1.0,
+            ),
             rewatchCount: Value((raw['rewatch_count'] as num?)?.toInt() ?? 1),
             deviceType: (raw['device_type'] as String?) ?? 'android_phone',
             isManual: Value(raw['is_manual'] == true || raw['is_manual'] == 1),
@@ -380,8 +386,9 @@ class CloudSyncService {
             content: content,
             ticketStyle: Value((raw['ticket_style'] as String?) ?? 'light'),
             watchedSummary: Value(raw['watched_summary'] as String?),
-            isDeleted:
-                Value(raw['is_deleted'] == true || raw['is_deleted'] == 1),
+            isDeleted: Value(
+              raw['is_deleted'] == true || raw['is_deleted'] == 1,
+            ),
             updatedAt: updatedAt,
           ),
         );
@@ -405,9 +412,9 @@ class CloudSyncService {
             createdAt == null) {
           continue;
         }
-        final existing = await (db.select(db.timestampNotes)
-              ..where((t) => t.noteId.equals(noteId)))
-            .getSingleOrNull();
+        final existing = await (db.select(
+          db.timestampNotes,
+        )..where((t) => t.noteId.equals(noteId))).getSingleOrNull();
         await db.noteDao.addNote(
           TimestampNotesCompanion.insert(
             noteId: noteId,

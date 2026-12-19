@@ -20,14 +20,15 @@ import 'rule_source_parser.dart';
 /// ```
 class WebDavSourceClient {
   WebDavSourceClient({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 6),
-                receiveTimeout: const Duration(seconds: 8),
-                responseType: ResponseType.plain,
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 6),
+              receiveTimeout: const Duration(seconds: 8),
+              responseType: ResponseType.plain,
+            ),
+          );
 
   static const Set<String> _videoExtensions = <String>{
     '.mp4',
@@ -71,10 +72,7 @@ class WebDavSourceClient {
       ),
     );
 
-    return parsePropfindXml(
-      rawXml: response.data ?? '',
-      baseUrl: baseUrl,
-    );
+    return parsePropfindXml(rawXml: response.data ?? '', baseUrl: baseUrl);
   }
 
   /// 在 WebDAV 源中检索匹配关键词的视频直链
@@ -176,9 +174,7 @@ class WebDavSourceClient {
       final decodedName = displayName != null && displayName.isNotEmpty
           ? displayName
           : Uri.decodeComponent(
-              resolvedUri.pathSegments
-                  .where((s) => s.isNotEmpty)
-                  .lastOrNull ??
+              resolvedUri.pathSegments.where((s) => s.isNotEmpty).lastOrNull ??
                   href,
             );
 

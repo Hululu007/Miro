@@ -277,7 +277,8 @@ class ReelBadgesCatalog {
       final end = s.endTime.toLocal();
       final dayKey = '${start.year}-${start.month}-${start.day}';
       wallByDay[dayKey] = (wallByDay[dayKey] ?? 0) + s.wallDurationSec;
-      wallByMedia[s.mediaId] = (wallByMedia[s.mediaId] ?? 0) + s.wallDurationSec;
+      wallByMedia[s.mediaId] =
+          (wallByMedia[s.mediaId] ?? 0) + s.wallDurationSec;
       activeHours.add(start.hour);
 
       if (start.hour >= 2 && start.hour < 6) {
@@ -356,7 +357,9 @@ class ReelBadgesCatalog {
         'b14' => savedBySpeedSec >= 24 * 3600,
         'b15' =>
           allSessions.length >= 10 &&
-              allSessions.take(10).every((s) => (s.playbackSpeed - 1.0).abs() < 0.05),
+              allSessions
+                  .take(10)
+                  .every((s) => (s.playbackSpeed - 1.0).abs() < 0.05),
         'b16' => wallByDay.length >= 28,
         'b17' => strictReviews >= 5,
         'b18' => fiveStarReviews >= 15,
@@ -380,27 +383,30 @@ class ReelBadgesCatalog {
       };
     }
 
-    return all.map((spec) {
-      final unlocked = isUnlocked(spec.id);
-      return EvaluatedBadge(
-        spec: spec,
-        unlocked: unlocked,
-        unlockedDateLabel: unlocked ? (latestDateStr ?? '已解锁') : null,
-      );
-    }).toList(growable: false);
+    return all
+        .map((spec) {
+          final unlocked = isUnlocked(spec.id);
+          return EvaluatedBadge(
+            spec: spec,
+            unlocked: unlocked,
+            unlockedDateLabel: unlocked ? (latestDateStr ?? '已解锁') : null,
+          );
+        })
+        .toList(growable: false);
   }
 
   /// 计算观影场次中最长连续打卡天数
   static int computeLongestStreak(List<WatchSession> sessions) {
     if (sessions.isEmpty) return 0;
-    final days = sessions
-        .map((s) {
-          final d = s.startTime.toLocal();
-          return DateTime(d.year, d.month, d.day);
-        })
-        .toSet()
-        .toList()
-      ..sort();
+    final days =
+        sessions
+            .map((s) {
+              final d = s.startTime.toLocal();
+              return DateTime(d.year, d.month, d.day);
+            })
+            .toSet()
+            .toList()
+          ..sort();
 
     var best = 1;
     var current = 1;

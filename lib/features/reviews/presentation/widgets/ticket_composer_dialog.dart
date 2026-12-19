@@ -67,7 +67,8 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
     super.initState();
     final existing = widget.existingReview;
     final preferredId = existing?.mediaId ?? widget.initialMediaId;
-    _selectedMediaId = preferredId ??
+    _selectedMediaId =
+        preferredId ??
         (widget.mediaChoices.isNotEmpty ? widget.mediaChoices.first.id : '');
     _rating = existing?.rating ?? 5.0;
     _ticketStyle = existing != null
@@ -237,22 +238,24 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
     final content = _contentController.text.trim().isEmpty
         ? '幕布落下，银盐光影仍留存在记忆的暗房里。'
         : _contentController.text.trim();
-    final summaryText = ctx?.formatWatchedSummary() ??
-        widget.existingReview?.watchedSummary;
+    final summaryText =
+        ctx?.formatWatchedSummary() ?? widget.existingReview?.watchedSummary;
 
     final reviewId = widget.existingReview?.reviewId ?? const Uuid().v4();
-    await ref.read(reviewDaoProvider).upsertReview(
-      ReviewsCompanion.insert(
-        reviewId: reviewId,
-        mediaId: _selectedMediaId,
-        rating: _rating,
-        content: content,
-        ticketStyle: Value(_ticketStyle.dbValue),
-        watchedSummary: Value(summaryText),
-        isDeleted: const Value(false),
-        updatedAt: DateTime.now().toUtc(),
-      ),
-    );
+    await ref
+        .read(reviewDaoProvider)
+        .upsertReview(
+          ReviewsCompanion.insert(
+            reviewId: reviewId,
+            mediaId: _selectedMediaId,
+            rating: _rating,
+            content: content,
+            ticketStyle: Value(_ticketStyle.dbValue),
+            watchedSummary: Value(summaryText),
+            isDeleted: const Value(false),
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
     unawaited(
       ref
           .read(cloudSyncControllerProvider.notifier)
@@ -385,17 +388,15 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             key: const Key('ticket-media-dropdown'),
-                            value: widget.mediaChoices.any(
-                                    (m) => m.id == _selectedMediaId,
-                                  )
+                            value:
+                                widget.mediaChoices.any(
+                                  (m) => m.id == _selectedMediaId,
+                                )
                                 ? _selectedMediaId
                                 : null,
                             isExpanded: true,
                             dropdownColor: palette.surface,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: palette.text,
-                            ),
+                            style: TextStyle(fontSize: 13, color: palette.text),
                             items: widget.mediaChoices
                                 .map(
                                   (m) => DropdownMenuItem<String>(
@@ -717,10 +718,7 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            border: Border.all(
-                              color: palette.accent,
-                              width: 1,
-                            ),
+                            border: Border.all(color: palette.accent, width: 1),
                           ),
                           child: Text(
                             '作废票根',

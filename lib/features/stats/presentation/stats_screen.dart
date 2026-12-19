@@ -42,9 +42,8 @@ class StatsScreen extends ConsumerWidget {
       StatsModuleId.timeline => TimelineLedgerCard(
         entries: data.timeline,
         globalEmblemId: globalEmblemId,
-        onDeleteEntry: (entry) => ref
-            .read(sessionDaoProvider)
-            .deleteById(entry.sessionId),
+        onDeleteEntry: (entry) =>
+            ref.read(sessionDaoProvider).deleteById(entry.sessionId),
       ),
       StatsModuleId.moon => LunarHeatmapCard(buckets: data.heatmap),
       StatsModuleId.dial => AstronomicalDialCard(
@@ -98,45 +97,50 @@ class StatsScreen extends ConsumerWidget {
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: StatsPeriod.values.map((p) {
-                      final active = p == period;
-                      final isLast = p == StatsPeriod.values.last;
-                      return GestureDetector(
-                        key: Key('stats-period-${p.name}'),
-                        onTap: () =>
-                            ref.read(statsPeriodProvider.notifier).select(p),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: active ? palette.accent : Colors.transparent,
-                            border: isLast
-                                ? null
-                                : Border(
-                                    right: BorderSide(
-                                      color: palette.line,
-                                      width: 1,
-                                    ),
-                                  ),
-                          ),
-                          child: Text(
-                            p.label,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 11,
-                              fontWeight: active
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: active
-                                  ? const Color(0xFFEAE5DA)
-                                  : palette.text,
+                    children: StatsPeriod.values
+                        .map((p) {
+                          final active = p == period;
+                          final isLast = p == StatsPeriod.values.last;
+                          return GestureDetector(
+                            key: Key('stats-period-${p.name}'),
+                            onTap: () => ref
+                                .read(statsPeriodProvider.notifier)
+                                .select(p),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: active
+                                    ? palette.accent
+                                    : Colors.transparent,
+                                border: isLast
+                                    ? null
+                                    : Border(
+                                        right: BorderSide(
+                                          color: palette.line,
+                                          width: 1,
+                                        ),
+                                      ),
+                              ),
+                              child: Text(
+                                p.label,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11,
+                                  fontWeight: active
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: active
+                                      ? const Color(0xFFEAE5DA)
+                                      : palette.text,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      );
-                    }).toList(growable: false),
+                          );
+                        })
+                        .toList(growable: false),
                   ),
                 ),
                 const SizedBox(width: 8),

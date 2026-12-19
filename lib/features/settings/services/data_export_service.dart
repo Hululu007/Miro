@@ -28,7 +28,8 @@ class DataExportService {
   DataExportService({
     required this.db,
     Future<Directory> Function()? directoryResolver,
-  }) : _directoryResolver = directoryResolver ?? getApplicationDocumentsDirectory;
+  }) : _directoryResolver =
+           directoryResolver ?? getApplicationDocumentsDirectory;
 
   final AppDatabase db;
   final Future<Directory> Function() _directoryResolver;
@@ -127,7 +128,8 @@ class DataExportService {
     };
 
     const encoder = JsonEncoder.withIndent('  ');
-    final total = media.length +
+    final total =
+        media.length +
         sessions.length +
         reviews.length +
         notes.length +

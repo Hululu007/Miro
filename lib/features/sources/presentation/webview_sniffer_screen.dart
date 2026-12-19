@@ -113,10 +113,7 @@ class _WebViewSnifferScreenState extends State<WebViewSnifferScreen> {
     final startUrl = widget.initialUrl.startsWith('http')
         ? widget.initialUrl
         : 'about:blank';
-    controller.loadRequest(
-      Uri.parse(startUrl),
-      headers: widget.headers,
-    );
+    controller.loadRequest(Uri.parse(startUrl), headers: widget.headers);
     _webViewController = controller;
   }
 
@@ -286,48 +283,52 @@ class _WebViewSnifferScreenState extends State<WebViewSnifferScreen> {
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _sniffedUrls.take(3).map((streamUrl) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              streamUrl,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 10,
-                                color: palette.text,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            key: const Key('sniffer-play-captured'),
-                            onTap: () => Navigator.of(context).pop(streamUrl),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              color: palette.accent,
-                              child: const Text(
-                                '交由 MPV 播放 ▶',
-                                style: TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFFEAE5DA),
+                  children: _sniffedUrls
+                      .take(3)
+                      .map((streamUrl) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  streamUrl,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 10,
+                                    color: palette.text,
+                                  ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(width: 8),
+                              GestureDetector(
+                                key: const Key('sniffer-play-captured'),
+                                onTap: () =>
+                                    Navigator.of(context).pop(streamUrl),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  color: palette.accent,
+                                  child: const Text(
+                                    '交由 MPV 播放 ▶',
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFEAE5DA),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    );
-                  }).toList(growable: false),
+                        );
+                      })
+                      .toList(growable: false),
                 ),
               ),
 

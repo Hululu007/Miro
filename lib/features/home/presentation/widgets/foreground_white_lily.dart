@@ -35,7 +35,9 @@ class ForegroundWhiteLily extends StatelessWidget {
 
     return IgnorePointer(
       child: AnimatedContainer(
-        duration: animateSnap ? const Duration(milliseconds: 600) : Duration.zero,
+        duration: animateSnap
+            ? const Duration(milliseconds: 600)
+            : Duration.zero,
         curve: const Cubic(0.22, 1, 0.36, 1),
         transform: matrix,
         transformAlignment: Alignment.center,

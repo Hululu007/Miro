@@ -55,17 +55,18 @@ class _TiltedFilmstripCarouselState extends State<TiltedFilmstripCarousel>
   void initState() {
     super.initState();
     _scrollIndex = widget.activeIndex.toDouble();
-    _snapController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 480),
-    )..addListener(() {
-        final anim = _snapAnim;
-        if (anim != null) {
-          setState(() {
-            _scrollIndex = anim.value;
-          });
-        }
-      });
+    _snapController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 480),
+        )..addListener(() {
+          final anim = _snapAnim;
+          if (anim != null) {
+            setState(() {
+              _scrollIndex = anim.value;
+            });
+          }
+        });
   }
 
   @override
@@ -90,15 +91,13 @@ class _TiltedFilmstripCarouselState extends State<TiltedFilmstripCarousel>
     if (widget.items.isEmpty) return;
     final clamped = target.clamp(0, widget.items.length - 1);
     _snapController.stop();
-    _snapAnim = Tween<double>(
-      begin: _scrollIndex,
-      end: clamped.toDouble(),
-    ).animate(
-      CurvedAnimation(
-        parent: _snapController,
-        curve: const Cubic(0.22, 1, 0.36, 1),
-      ),
-    );
+    _snapAnim = Tween<double>(begin: _scrollIndex, end: clamped.toDouble())
+        .animate(
+          CurvedAnimation(
+            parent: _snapController,
+            curve: const Cubic(0.22, 1, 0.36, 1),
+          ),
+        );
     _snapController.forward(from: 0);
     widget.onParallaxChanged(0, true);
   }
@@ -121,17 +120,21 @@ class _TiltedFilmstripCarouselState extends State<TiltedFilmstripCarousel>
   void _onDragUpdate(DragUpdateDetails details) {
     if (widget.items.isEmpty) return;
     final dx = details.delta.dx;
-    final nextIndex = _scrollIndex - (dx * 1.05) / TiltedFilmstripCarousel.frameStep;
+    final nextIndex =
+        _scrollIndex - (dx * 1.05) / TiltedFilmstripCarousel.frameStep;
     final maxIdx = (widget.items.length - 1).toDouble();
     // 边界处阻尼回弹
     final clamped = nextIndex < 0
         ? nextIndex * 0.35
-        : (nextIndex > maxIdx ? maxIdx + (nextIndex - maxIdx) * 0.35 : nextIndex);
+        : (nextIndex > maxIdx
+              ? maxIdx + (nextIndex - maxIdx) * 0.35
+              : nextIndex);
     setState(() {
       _scrollIndex = clamped;
     });
     final dragDeltaPx =
-        (_dragStartScrollIndex - _scrollIndex) * TiltedFilmstripCarousel.frameStep;
+        (_dragStartScrollIndex - _scrollIndex) *
+        TiltedFilmstripCarousel.frameStep;
     widget.onParallaxChanged(dragDeltaPx, false);
   }
 
@@ -169,7 +172,8 @@ class _TiltedFilmstripCarouselState extends State<TiltedFilmstripCarousel>
         final totalRowWidth =
             sidePad * 2 +
             widget.items.length * TiltedFilmstripCarousel.cellWidth +
-            math.max(0, widget.items.length - 1) * TiltedFilmstripCarousel.cellGap;
+            math.max(0, widget.items.length - 1) *
+                TiltedFilmstripCarousel.cellGap;
 
         final activeCenter =
             sidePad +
@@ -195,7 +199,8 @@ class _TiltedFilmstripCarouselState extends State<TiltedFilmstripCarousel>
                   minWidth: ribbonWidth,
                   maxHeight: 270,
                   child: Transform.rotate(
-                    angle: TiltedFilmstripCarousel.tiltDegrees * math.pi / 180.0,
+                    angle:
+                        TiltedFilmstripCarousel.tiltDegrees * math.pi / 180.0,
                     child: Container(
                       width: ribbonWidth,
                       decoration: BoxDecoration(
@@ -247,11 +252,12 @@ class _TiltedFilmstripCarouselState extends State<TiltedFilmstripCarousel>
                                               index == widget.activeIndex;
                                           return Padding(
                                             padding: EdgeInsets.only(
-                                              right: index ==
+                                              right:
+                                                  index ==
                                                       widget.items.length - 1
                                                   ? 0
                                                   : TiltedFilmstripCarousel
-                                                      .cellGap,
+                                                        .cellGap,
                                             ),
                                             child: _FilmCell(
                                               item: item,
@@ -314,10 +320,7 @@ class _TiltedFilmstripCarouselState extends State<TiltedFilmstripCarousel>
 }
 
 class _SprocketStrip extends StatelessWidget {
-  const _SprocketStrip({
-    required this.width,
-    required this.holeColor,
-  });
+  const _SprocketStrip({required this.width, required this.holeColor});
 
   final double width;
   final Color holeColor;

@@ -87,7 +87,8 @@ class MediaMeta {
         progressPct: (decoded['progressPct'] as num?)?.toInt(),
         playbillTag: decoded['playbillTag'] as String?,
         overview: (decoded['overview'] as String?) ?? '',
-        tags: (decoded['tags'] as List?)?.map((e) => e.toString()).toList() ??
+        tags:
+            (decoded['tags'] as List?)?.map((e) => e.toString()).toList() ??
             const <String>[],
         externalUrl: (decoded['externalUrl'] as String?) ?? '',
         rating: (decoded['rating'] as num?)?.toDouble(),

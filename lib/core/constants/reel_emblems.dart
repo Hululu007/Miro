@@ -126,7 +126,8 @@ class ReelEmblems {
     if (preferredEmblemId != null && preferredEmblemId.isNotEmpty) {
       return byId(preferredEmblemId);
     }
-    final index = mediaId.codeUnits.fold<int>(0, (acc, c) => acc + c) % all.length;
+    final index =
+        mediaId.codeUnits.fold<int>(0, (acc, c) => acc + c) % all.length;
     return all[index];
   }
 

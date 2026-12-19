@@ -10,10 +10,7 @@ import 'stats_card_shell.dart';
 
 /// 1. 28 天月相观影热力图（LUNAR HEATMAP · 新月到满月 5 阶盈亏）
 class LunarHeatmapCard extends StatefulWidget {
-  const LunarHeatmapCard({
-    super.key,
-    required this.buckets,
-  });
+  const LunarHeatmapCard({super.key, required this.buckets});
 
   final List<DailyHeatmapBucket> buckets;
 
@@ -27,7 +24,8 @@ class _LunarHeatmapCardState extends State<LunarHeatmapCard> {
   @override
   Widget build(BuildContext context) {
     final palette = context.reelPalette;
-    final selected = (_selectedIdx != null &&
+    final selected =
+        (_selectedIdx != null &&
             _selectedIdx! >= 0 &&
             _selectedIdx! < widget.buckets.length)
         ? widget.buckets[_selectedIdx!]
@@ -36,7 +34,7 @@ class _LunarHeatmapCardState extends State<LunarHeatmapCard> {
     final trailingText = selected == null
         ? 'PHASES'
         : '${selected.date.month}.${selected.date.day} · '
-            '${selected.wallDurationSec > 0 ? DurationFormatter.formatCompact(selected.wallDurationSec) : '休映'}';
+              '${selected.wallDurationSec > 0 ? DurationFormatter.formatCompact(selected.wallDurationSec) : '休映'}';
 
     return StatsLedgerCard(
       key: const Key('stats-card-moon'),
@@ -90,8 +88,9 @@ class _LunarHeatmapCardState extends State<LunarHeatmapCard> {
                       fontFamily: 'monospace',
                       fontSize: 8.5,
                       color: isSelected ? palette.accent : palette.textMuted,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w400,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w400,
                       fontFeatures: const <FontFeature>[
                         FontFeature.tabularFigures(),
                       ],
@@ -170,7 +169,13 @@ class _MoonPhasePainter extends CustomPainter {
           ..strokeWidth = 1.0,
       );
       final rect = Rect.fromCircle(center: center, radius: r);
-      canvas.drawArc(rect, -math.pi / 2, math.pi, true, Paint()..color = inkColor);
+      canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        math.pi,
+        true,
+        Paint()..color = inkColor,
+      );
       return;
     }
 
@@ -407,10 +412,7 @@ class _AstroDialPainter extends CustomPainter {
 
 /// 3. 黑胶分区偏好（VINYL GENRE · 唱片环形图 + 分区占比）
 class VinylGenreCard extends StatelessWidget {
-  const VinylGenreCard({
-    super.key,
-    required this.items,
-  });
+  const VinylGenreCard({super.key, required this.items});
 
   final List<CategorySplitItem> items;
 
@@ -566,10 +568,7 @@ class _VinylDonutPainter extends CustomPainter {
 
 /// 4. 手机 vs iPad 设备对比（DUAL DEVICE）
 class DualDeviceCard extends StatelessWidget {
-  const DualDeviceCard({
-    super.key,
-    required this.items,
-  });
+  const DualDeviceCard({super.key, required this.items});
 
   final List<DeviceSplitItem> items;
 
@@ -600,7 +599,8 @@ class DualDeviceCard extends StatelessWidget {
         children: <Widget>[
           _DeviceBarRow(
             label: 'iPad 沉浸观影',
-            trailing: '${(ipadRatio * 100).round()}% · ${_formatHours(ipadSec)}',
+            trailing:
+                '${(ipadRatio * 100).round()}% · ${_formatHours(ipadSec)}',
             ratio: ipadRatio,
             fillColor: palette.accent,
             accentText: true,

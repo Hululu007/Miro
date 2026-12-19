@@ -78,7 +78,11 @@ class SourceSwitcherDialog extends StatefulWidget {
     try {
       final decoded = jsonDecode(payload);
       if (decoded is Map<String, dynamic>) {
-        for (final key in const <String>['streamUrl', 'stream_url', 'playUrl']) {
+        for (final key in const <String>[
+          'streamUrl',
+          'stream_url',
+          'playUrl',
+        ]) {
           final val = decoded[key];
           if (val is String && val.trim().isNotEmpty) {
             return val.trim();
@@ -101,9 +105,7 @@ class _SourceSwitcherDialogState extends State<SourceSwitcherDialog> {
   @override
   void initState() {
     super.initState();
-    _urlController = TextEditingController(
-      text: widget.currentStreamUrl ?? '',
-    );
+    _urlController = TextEditingController(text: widget.currentStreamUrl ?? '');
   }
 
   @override
@@ -232,7 +234,8 @@ class _SourceSwitcherDialogState extends State<SourceSwitcherDialog> {
                         )
                       else
                         ...widget.sources.map((src) {
-                          final selected = src.sourceId == widget.activeSourceId;
+                          final selected =
+                              src.sourceId == widget.activeSourceId;
                           final type = VideoSourceType.fromDb(src.type);
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8),
@@ -364,7 +367,9 @@ class _SourceSwitcherDialogState extends State<SourceSwitcherDialog> {
                         ),
                         if (_searchHits.isNotEmpty) ...<Widget>[
                           const SizedBox(height: 8),
-                          ..._searchHits.take(5).map(
+                          ..._searchHits
+                              .take(5)
+                              .map(
                                 (hit) => Padding(
                                   padding: const EdgeInsets.only(bottom: 6),
                                   child: GestureDetector(
@@ -404,7 +409,9 @@ class _SourceSwitcherDialogState extends State<SourceSwitcherDialog> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: palette.surfaceAlt,
-                                        border: Border.all(color: palette.accent),
+                                        border: Border.all(
+                                          color: palette.accent,
+                                        ),
                                       ),
                                       child: Text(
                                         '${hit.isDirectPlayable ? '▶' : '↗'} ${hit.title} (${hit.sourceName})',

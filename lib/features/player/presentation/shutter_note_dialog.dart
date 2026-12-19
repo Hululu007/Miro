@@ -200,29 +200,31 @@ class _ShutterNoteDialogState extends State<ShutterNoteDialog> {
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: _quickStamps.map((tag) {
-                  return GestureDetector(
-                    onTap: () => _appendTag(tag),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.bg,
-                        border: Border.all(color: palette.line, width: 1),
-                      ),
-                      child: Text(
-                        '+ $tag',
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 10,
-                          color: palette.bronze,
+                children: _quickStamps
+                    .map((tag) {
+                      return GestureDetector(
+                        onTap: () => _appendTag(tag),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.bg,
+                            border: Border.all(color: palette.line, width: 1),
+                          ),
+                          child: Text(
+                            '+ $tag',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10,
+                              color: palette.bronze,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  );
-                }).toList(growable: false),
+                      );
+                    })
+                    .toList(growable: false),
               ),
               const SizedBox(height: 14),
               Row(

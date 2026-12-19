@@ -41,11 +41,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _handleLaunchMedia(BuildContext context, MediaItem item) async {
-    await ReelPlaybackLauncher.launch(
-      context: context,
-      ref: ref,
-      item: item,
-    );
+    await ReelPlaybackLauncher.launch(context: context, ref: ref, item: item);
   }
 
   @override
@@ -69,10 +65,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
       error: (err, _) => Center(
-        child: Text(
-          '胶卷读取异常：$err',
-          style: TextStyle(color: palette.accent),
-        ),
+        child: Text('胶卷读取异常：$err', style: TextStyle(color: palette.accent)),
       ),
       data: (items) {
         if (items.isEmpty) {

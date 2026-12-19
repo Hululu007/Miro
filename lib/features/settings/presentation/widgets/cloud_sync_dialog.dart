@@ -272,7 +272,10 @@ class _CloudSyncDialogState extends ConsumerState<CloudSyncDialog> {
                     fontSize: 11.5,
                     color: palette.text,
                   ),
-                  decoration: _fieldDeco(palette, hint: 'TMDB v3 Key 或 Bearer Token'),
+                  decoration: _fieldDeco(
+                    palette,
+                    hint: 'TMDB v3 Key 或 Bearer Token',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 _fieldLabel('BANGUMI ACCESS TOKEN（可选）', palette),

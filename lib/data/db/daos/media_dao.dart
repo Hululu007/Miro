@@ -12,7 +12,9 @@ class MediaDao extends DatabaseAccessor<AppDatabase> with _$MediaDaoMixin {
   MediaDao(super.db);
 
   Future<MediaItem?> getById(String id) {
-    return (select(mediaItems)..where((t) => t.id.equals(id))).getSingleOrNull();
+    return (select(
+      mediaItems,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Future<bool> hasAny() async {
@@ -21,10 +23,9 @@ class MediaDao extends DatabaseAccessor<AppDatabase> with _$MediaDaoMixin {
   }
 
   Stream<List<MediaItem>> watchAll() {
-    return (select(mediaItems)
-          ..orderBy(<OrderingTerm Function(MediaItems)>[
-            (t) => OrderingTerm.desc(t.updatedAt),
-          ]))
+    return (select(mediaItems)..orderBy(<OrderingTerm Function(MediaItems)>[
+          (t) => OrderingTerm.desc(t.updatedAt),
+        ]))
         .watch();
   }
 
@@ -86,13 +87,13 @@ class MediaDao extends DatabaseAccessor<AppDatabase> with _$MediaDaoMixin {
   /// 删除作品并清理其场次、影评与快门笔记
   Future<void> deleteCascade(String mediaId) async {
     await transaction(() async {
-      await (delete(db.watchSessions)
-            ..where((t) => t.mediaId.equals(mediaId)))
-          .go();
+      await (delete(
+        db.watchSessions,
+      )..where((t) => t.mediaId.equals(mediaId))).go();
       await (delete(db.reviews)..where((t) => t.mediaId.equals(mediaId))).go();
-      await (delete(db.timestampNotes)
-            ..where((t) => t.mediaId.equals(mediaId)))
-          .go();
+      await (delete(
+        db.timestampNotes,
+      )..where((t) => t.mediaId.equals(mediaId))).go();
       await (delete(mediaItems)..where((t) => t.id.equals(mediaId))).go();
     });
   }

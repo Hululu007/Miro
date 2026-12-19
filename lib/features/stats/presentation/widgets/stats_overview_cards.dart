@@ -26,9 +26,7 @@ class SummaryLedgerCard extends StatelessWidget {
       return '${(totalSec / 60).round()}m';
     }
     final hours = totalSec / 3600.0;
-    return hours >= 100
-        ? '${hours.round()}h'
-        : '${hours.toStringAsFixed(1)}h';
+    return hours >= 100 ? '${hours.round()}h' : '${hours.toStringAsFixed(1)}h';
   }
 
   @override
@@ -138,10 +136,7 @@ class _SummaryCell extends StatelessWidget {
 
 /// 2. 光影编年史（CHRONICLE · 年代跨度标尺）
 class ChronicleCard extends StatelessWidget {
-  const ChronicleCard({
-    super.key,
-    required this.chronicle,
-  });
+  const ChronicleCard({super.key, required this.chronicle});
 
   final ChronicleSummary chronicle;
 
@@ -151,9 +146,7 @@ class ChronicleCard extends StatelessWidget {
     return StatsLedgerCard(
       key: const Key('stats-card-chronicle'),
       title: 'CHRONICLE · 光影编年史',
-      trailing: chronicle.yearSpan > 0
-          ? '跨越 ${chronicle.yearSpan} 年'
-          : '年代档案',
+      trailing: chronicle.yearSpan > 0 ? '跨越 ${chronicle.yearSpan} 年' : '年代档案',
       trailingAccent: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -200,40 +193,41 @@ class ChronicleCard extends StatelessWidget {
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: chronicle.eras.map((era) {
-                final barHeight = era.count == 0
-                    ? 4.0
-                    : (10.0 + era.ratio * 32.0).clamp(10.0, 42.0);
-                return Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: <Widget>[
-                      Container(
-                        width: 22,
-                        height: barHeight,
-                        color: era.isPeak
-                            ? palette.accent
-                            : (era.count > 0
-                                  ? palette.text
-                                  : palette.line),
+              children: chronicle.eras
+                  .map((era) {
+                    final barHeight = era.count == 0
+                        ? 4.0
+                        : (10.0 + era.ratio * 32.0).clamp(10.0, 42.0);
+                    return Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: <Widget>[
+                          Container(
+                            width: 22,
+                            height: barHeight,
+                            color: era.isPeak
+                                ? palette.accent
+                                : (era.count > 0 ? palette.text : palette.line),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            era.label,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 9,
+                              fontWeight: era.isPeak
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: era.isPeak
+                                  ? palette.accent
+                                  : palette.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        era.label,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 9,
-                          fontWeight:
-                              era.isPeak ? FontWeight.w700 : FontWeight.w500,
-                          color: era.isPeak
-                              ? palette.accent
-                              : palette.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(growable: false),
+                    );
+                  })
+                  .toList(growable: false),
             ),
           ),
           const SizedBox(height: 8),
@@ -380,165 +374,171 @@ class TimelineLedgerCard extends StatelessWidget {
               ),
             )
           : Column(
-              children: shown.map((entry) {
-                final meta = MediaMeta.parse(entry.metaJson);
-                final emblem = ReelEmblems.resolveForMedia(
-                  mediaId: entry.mediaId,
-                  preferredEmblemId: meta.emblemId,
-                  globalEmblemId: globalEmblemId,
-                );
-                final epBadge = meta.resolveEpisodeBadge(entry.episodeNum);
-                final startClock = DurationFormatter.formatClockTime(
-                  entry.startTime,
-                );
-                final endClock = DurationFormatter.formatClockTime(
-                  entry.endTime,
-                );
-                final speedLabel = (entry.playbackSpeed - 1.0).abs() >= 0.05
-                    ? ' · ${entry.playbackSpeed.toStringAsFixed(2)}x'
-                    : '';
+              children: shown
+                  .map((entry) {
+                    final meta = MediaMeta.parse(entry.metaJson);
+                    final emblem = ReelEmblems.resolveForMedia(
+                      mediaId: entry.mediaId,
+                      preferredEmblemId: meta.emblemId,
+                      globalEmblemId: globalEmblemId,
+                    );
+                    final epBadge = meta.resolveEpisodeBadge(entry.episodeNum);
+                    final startClock = DurationFormatter.formatClockTime(
+                      entry.startTime,
+                    );
+                    final endClock = DurationFormatter.formatClockTime(
+                      entry.endTime,
+                    );
+                    final speedLabel = (entry.playbackSpeed - 1.0).abs() >= 0.05
+                        ? ' · ${entry.playbackSpeed.toStringAsFixed(2)}x'
+                        : '';
 
-                return Container(
-                  margin: EdgeInsets.only(
-                    bottom: entry == shown.last ? 0 : 7,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceAlt,
-                    border: Border(
-                      left: BorderSide(color: palette.accent, width: 3),
-                      top: BorderSide(color: palette.line, width: 1),
-                      right: BorderSide(color: palette.line, width: 1),
-                      bottom: BorderSide(color: palette.line, width: 1),
-                    ),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Row(
+                    return Container(
+                      margin: EdgeInsets.only(
+                        bottom: entry == shown.last ? 0 : 7,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.surfaceAlt,
+                        border: Border(
+                          left: BorderSide(color: palette.accent, width: 3),
+                          top: BorderSide(color: palette.line, width: 1),
+                          right: BorderSide(color: palette.line, width: 1),
+                          bottom: BorderSide(color: palette.line, width: 1),
+                        ),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                SvgPicture.string(
-                                  emblem.buildSvg(palette.accent),
-                                  width: 13,
-                                  height: 13,
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    entry.mediaTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontFamily: 'serif',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: palette.text,
+                                Row(
+                                  children: <Widget>[
+                                    SvgPicture.string(
+                                      emblem.buildSvg(palette.accent),
+                                      width: 13,
+                                      height: 13,
                                     ),
-                                  ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        entry.mediaTitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: 'serif',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: palette.text,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      epBadge,
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: palette.accent,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(height: 2),
                                 Text(
-                                  epBadge,
+                                  '${_formatDateTag(entry.startTime)} · $startClock - $endClock$speedLabel',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontFamily: 'monospace',
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: palette.accent,
+                                    color: palette.textMuted,
+                                    fontFeatures: const <FontFeature>[
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${_formatDateTag(entry.startTime)} · $startClock - $endClock$speedLabel',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 10,
-                                color: palette.textMuted,
-                                fontFeatures: const <FontFeature>[
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        DurationFormatter.formatCompact(entry.wallDurationSec),
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: palette.text,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                      if (onDeleteEntry != null) ...<Widget>[
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          key: Key(
-                            'stats-timeline-delete-${entry.sessionId}',
                           ),
-                          onTap: () async {
-                            final confirmed = await showDialog<bool>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                backgroundColor: palette.surface,
-                                title: const Text('删除这条观看记录？'),
-                                content: Text(
-                                  '${entry.mediaTitle} · '
-                                  '${DurationFormatter.formatCompact(entry.wallDurationSec)}',
+                          const SizedBox(width: 8),
+                          Text(
+                            DurationFormatter.formatCompact(
+                              entry.wallDurationSec,
+                            ),
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: palette.text,
+                              fontFeatures: const <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          if (onDeleteEntry != null) ...<Widget>[
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              key: Key(
+                                'stats-timeline-delete-${entry.sessionId}',
+                              ),
+                              onTap: () async {
+                                final confirmed = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    backgroundColor: palette.surface,
+                                    title: const Text('删除这条观看记录？'),
+                                    content: Text(
+                                      '${entry.mediaTitle} · '
+                                      '${DurationFormatter.formatCompact(entry.wallDurationSec)}',
+                                    ),
+                                    actions: <Widget>[
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(false),
+                                        child: const Text('保留'),
+                                      ),
+                                      TextButton(
+                                        key: const Key(
+                                          'timeline-delete-confirm',
+                                        ),
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(true),
+                                        child: const Text('删除'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirmed == true) {
+                                  await onDeleteEntry!(entry);
+                                }
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 2,
                                 ),
-                                actions: <Widget>[
-                                  TextButton(
-                                    onPressed: () =>
-                                        Navigator.of(ctx).pop(false),
-                                    child: const Text('保留'),
+                                child: Text(
+                                  '删除',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.accent,
                                   ),
-                                  TextButton(
-                                    key: const Key('timeline-delete-confirm'),
-                                    onPressed: () =>
-                                        Navigator.of(ctx).pop(true),
-                                    child: const Text('删除'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (confirmed == true) {
-                              await onDeleteEntry!(entry);
-                            }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 2,
-                            ),
-                            child: Text(
-                              '删除',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: palette.accent,
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              }).toList(growable: false),
+                          ],
+                        ],
+                      ),
+                    );
+                  })
+                  .toList(growable: false),
             ),
     );
   }
@@ -546,10 +546,7 @@ class TimelineLedgerCard extends StatelessWidget {
 
 /// 4. 个人最高纪录殿堂（HALL OF RECORDS）
 class PersonalRecordsCard extends StatelessWidget {
-  const PersonalRecordsCard({
-    super.key,
-    required this.records,
-  });
+  const PersonalRecordsCard({super.key, required this.records});
 
   final PersonalRecords records;
 
@@ -647,10 +644,7 @@ class _RecordRow extends StatelessWidget {
             height: 14,
           ),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(fontSize: 12, color: palette.textMuted),
-          ),
+          Text(label, style: TextStyle(fontSize: 12, color: palette.textMuted)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -675,10 +669,7 @@ class _RecordRow extends StatelessWidget {
 
 /// 5. 追剧通关率卡片（COMPLETION · 完结率与状态分布）
 class CompletionLedgerCard extends StatelessWidget {
-  const CompletionLedgerCard({
-    super.key,
-    required this.completion,
-  });
+  const CompletionLedgerCard({super.key, required this.completion});
 
   final CompletionStats completion;
 

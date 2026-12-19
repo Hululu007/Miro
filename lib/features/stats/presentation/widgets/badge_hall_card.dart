@@ -9,19 +9,31 @@ enum _BadgeFilter { all, unlocked, hidden }
 
 /// 灰度滤镜矩阵（用于未解锁徽章降饱和，对应 prototype.html `grayscale(85%)`）
 const List<double> _lockedGrayscaleMatrix = <double>[
-  0.30, 0.59, 0.11, 0, 0,
-  0.30, 0.59, 0.11, 0, 0,
-  0.30, 0.59, 0.11, 0, 0,
-  0, 0, 0, 1, 0,
+  0.30,
+  0.59,
+  0.11,
+  0,
+  0,
+  0.30,
+  0.59,
+  0.11,
+  0,
+  0,
+  0.30,
+  0.59,
+  0.11,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
 ];
 
 /// 观影徽章殿堂卡片（30 枚：24 常规 + 6 隐藏，支持筛选、揭晓隐藏与高清详情弹窗）
 class BadgeHallCard extends StatefulWidget {
-  const BadgeHallCard({
-    super.key,
-    required this.badges,
-    required this.isWide,
-  });
+  const BadgeHallCard({super.key, required this.badges, required this.isWide});
 
   final List<EvaluatedBadge> badges;
   final bool isWide;
@@ -40,13 +52,15 @@ class _BadgeHallCardState extends State<BadgeHallCard> {
     final unlockedTotal = widget.badges.where((b) => b.unlocked).length;
     final hiddenTotal = widget.badges.where((b) => b.spec.hidden).length;
 
-    final filtered = widget.badges.where((b) {
-      return switch (_filter) {
-        _BadgeFilter.all => true,
-        _BadgeFilter.unlocked => b.unlocked,
-        _BadgeFilter.hidden => b.spec.hidden,
-      };
-    }).toList(growable: false);
+    final filtered = widget.badges
+        .where((b) {
+          return switch (_filter) {
+            _BadgeFilter.all => true,
+            _BadgeFilter.unlocked => b.unlocked,
+            _BadgeFilter.hidden => b.spec.hidden,
+          };
+        })
+        .toList(growable: false);
 
     return StatsLedgerCard(
       key: const Key('stats-card-badges'),
@@ -377,9 +391,7 @@ class BadgeDetailDialog extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        badge.spec.hidden
-                            ? '隐藏观影徽章 · 典藏版画'
-                            : '观影徽章 · 典藏版画',
+                        badge.spec.hidden ? '隐藏观影徽章 · 典藏版画' : '观影徽章 · 典藏版画',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

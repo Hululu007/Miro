@@ -112,7 +112,8 @@ class MediaKitReelEngine implements ReelMediaEngine {
 
   final StreamController<ReelPlaybackSnapshot> _controller =
       StreamController<ReelPlaybackSnapshot>.broadcast();
-  final List<StreamSubscription<dynamic>> _subs = <StreamSubscription<dynamic>>[];
+  final List<StreamSubscription<dynamic>> _subs =
+      <StreamSubscription<dynamic>>[];
 
   mk.Player? _player;
   VideoController? _videoController;
@@ -138,9 +139,7 @@ class MediaKitReelEngine implements ReelMediaEngine {
     if (_player != null && _videoController != null) return true;
     try {
       final player = mk.Player(
-        configuration: const mk.PlayerConfiguration(
-          title: '放映室 ReelLog',
-        ),
+        configuration: const mk.PlayerConfiguration(title: '放映室 ReelLog'),
       );
       final videoController = VideoController(player);
       _player = player;

@@ -77,7 +77,8 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
   void initState() {
     super.initState();
     _createNewMode = widget.mediaItems.isEmpty;
-    _selectedMediaId = widget.initialMediaId ??
+    _selectedMediaId =
+        widget.initialMediaId ??
         (widget.mediaItems.isNotEmpty ? widget.mediaItems.first.id : '');
     _newCategory = MediaCategories.animeJp;
     _newTitleController = TextEditingController();
@@ -124,10 +125,10 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
     final epLabel = epRaw.isEmpty ? '正片' : epRaw;
 
     final now = DateTime.now().toUtc();
-    final isWide =
-        MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
-    final deviceType =
-        isWide ? ReelDeviceType.ipad.dbValue : ReelDeviceType.androidPhone.dbValue;
+    final isWide = MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
+    final deviceType = isWide
+        ? ReelDeviceType.ipad.dbValue
+        : ReelDeviceType.androidPhone.dbValue;
 
     setState(() => _submitting = true);
 
@@ -150,20 +151,24 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
         epLabel: epLabel,
         playbillTag: '$_newCategory · $epLabel',
       );
-      await ref.read(mediaDaoProvider).upsertMedia(
-        MediaItemsCompanion.insert(
-          id: targetMediaId,
-          title: newTitle,
-          category: _newCategory,
-          status: Value(MediaStatus.watching.dbValue),
-          totalEpisodes: Value(_newCategory == MediaCategories.movie ? 1 : 12),
-          currentEpisode: Value(epNum),
-          currentEpTitle: Value(epLabel),
-          lastPositionSec: const Value(0),
-          metaJson: Value(meta.toJsonString()),
-          updatedAt: now,
-        ),
-      );
+      await ref
+          .read(mediaDaoProvider)
+          .upsertMedia(
+            MediaItemsCompanion.insert(
+              id: targetMediaId,
+              title: newTitle,
+              category: _newCategory,
+              status: Value(MediaStatus.watching.dbValue),
+              totalEpisodes: Value(
+                _newCategory == MediaCategories.movie ? 1 : 12,
+              ),
+              currentEpisode: Value(epNum),
+              currentEpTitle: Value(epLabel),
+              lastPositionSec: const Value(0),
+              metaJson: Value(meta.toJsonString()),
+              updatedAt: now,
+            ),
+          );
     } else {
       final selected = _findSelectedMedia();
       if (selected == null) {
@@ -173,7 +178,9 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
       targetMediaId = selected.id;
       targetTitle = selected.title;
       epNum = _parseEpisodeNumber(epLabel, selected.currentEpisode + 1);
-      await ref.read(mediaDaoProvider).updatePlaybackProgress(
+      await ref
+          .read(mediaDaoProvider)
+          .updatePlaybackProgress(
             mediaId: targetMediaId,
             currentEpisode: epNum,
             lastPositionSec: selected.lastPositionSec,
@@ -184,23 +191,25 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
 
     final durationSec = safeMinutes * 60;
     final sessionId = const Uuid().v4();
-    await ref.read(sessionDaoProvider).appendSession(
-      WatchSessionsCompanion.insert(
-        sessionId: sessionId,
-        mediaId: targetMediaId,
-        episodeNum: Value(epNum),
-        episodeTitle: Value(epLabel),
-        startTime: now.subtract(Duration(seconds: durationSec)),
-        endTime: now,
-        wallDurationSec: durationSec,
-        mediaDurationSec: durationSec,
-        playbackSpeed: const Value(1.0),
-        rewatchCount: const Value(1),
-        deviceType: deviceType,
-        isManual: const Value(true),
-        createdAt: now,
-      ),
-    );
+    await ref
+        .read(sessionDaoProvider)
+        .appendSession(
+          WatchSessionsCompanion.insert(
+            sessionId: sessionId,
+            mediaId: targetMediaId,
+            episodeNum: Value(epNum),
+            episodeTitle: Value(epLabel),
+            startTime: now.subtract(Duration(seconds: durationSec)),
+            endTime: now,
+            wallDurationSec: durationSec,
+            mediaDurationSec: durationSec,
+            playbackSpeed: const Value(1.0),
+            rewatchCount: const Value(1),
+            deviceType: deviceType,
+            isManual: const Value(true),
+            createdAt: now,
+          ),
+        );
 
     unawaited(
       ref
@@ -346,39 +355,41 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
-                        children: MediaCategories.defaults.map((cat) {
-                          final active = _newCategory == cat;
-                          return GestureDetector(
-                            onTap: () => setState(() => _newCategory = cat),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: active ? palette.accent : palette.bg,
-                                border: Border.all(
-                                  color: active
-                                      ? palette.accent
-                                      : palette.borderStrong,
+                        children: MediaCategories.defaults
+                            .map((cat) {
+                              final active = _newCategory == cat;
+                              return GestureDetector(
+                                onTap: () => setState(() => _newCategory = cat),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: active ? palette.accent : palette.bg,
+                                    border: Border.all(
+                                      color: active
+                                          ? palette.accent
+                                          : palette.borderStrong,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    cat,
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 10,
+                                      fontWeight: active
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: active
+                                          ? const Color(0xFFEAE5DA)
+                                          : palette.text,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              child: Text(
-                                cat,
-                                style: TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 10,
-                                  fontWeight: active
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: active
-                                      ? const Color(0xFFEAE5DA)
-                                      : palette.text,
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(growable: false),
+                              );
+                            })
+                            .toList(growable: false),
                       ),
                     ] else ...<Widget>[
                       Text(
@@ -426,8 +437,8 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
                                 if (found != null) {
                                   _episodeController.text =
                                       found.category == MediaCategories.movie
-                                          ? '正片'
-                                          : 'EP.${(found.currentEpisode + 1).toString().padLeft(2, '0')}';
+                                      ? '正片'
+                                      : 'EP.${(found.currentEpisode + 1).toString().padLeft(2, '0')}';
                                 }
                               });
                             },
@@ -531,7 +542,10 @@ class _ManualLogDialogState extends ConsumerState<ManualLogDialog> {
     );
   }
 
-  InputDecoration _inputDecoration(ReelPalette palette, {required String hint}) {
+  InputDecoration _inputDecoration(
+    ReelPalette palette, {
+    required String hint,
+  }) {
     return InputDecoration(
       isDense: true,
       hintText: hint,

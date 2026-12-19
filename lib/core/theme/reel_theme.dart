@@ -41,64 +41,59 @@ class ReelTheme {
         ? Typography.whiteMountainView
         : Typography.blackMountainView;
 
-    final textTheme = baseText.apply(
-      bodyColor: palette.text,
-      displayColor: palette.text,
-    ).copyWith(
-      headlineLarge: TextStyle(
-        color: palette.text,
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.2,
-        height: 1.2,
-      ),
-      headlineMedium: TextStyle(
-        color: palette.text,
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.8,
-        height: 1.25,
-      ),
-      titleLarge: TextStyle(
-        color: palette.text,
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.6,
-      ),
-      titleMedium: TextStyle(
-        color: palette.text,
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.4,
-      ),
-      bodyLarge: TextStyle(
-        color: palette.text,
-        fontSize: 15,
-        height: 1.5,
-      ),
-      bodyMedium: TextStyle(
-        color: palette.text,
-        fontSize: 13,
-        height: 1.45,
-      ),
-      bodySmall: TextStyle(
-        color: palette.textMuted,
-        fontSize: 12,
-        height: 1.4,
-      ),
-      labelLarge: TextStyle(
-        color: palette.text,
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.4,
-      ),
-      labelSmall: TextStyle(
-        color: palette.textMuted,
-        fontSize: 10,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1.2,
-      ),
-    );
+    final textTheme = baseText
+        .apply(bodyColor: palette.text, displayColor: palette.text)
+        .copyWith(
+          headlineLarge: TextStyle(
+            color: palette.text,
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.2,
+            height: 1.2,
+          ),
+          headlineMedium: TextStyle(
+            color: palette.text,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+            height: 1.25,
+          ),
+          titleLarge: TextStyle(
+            color: palette.text,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+          ),
+          titleMedium: TextStyle(
+            color: palette.text,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.4,
+          ),
+          bodyLarge: TextStyle(color: palette.text, fontSize: 15, height: 1.5),
+          bodyMedium: TextStyle(
+            color: palette.text,
+            fontSize: 13,
+            height: 1.45,
+          ),
+          bodySmall: TextStyle(
+            color: palette.textMuted,
+            fontSize: 12,
+            height: 1.4,
+          ),
+          labelLarge: TextStyle(
+            color: palette.text,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.4,
+          ),
+          labelSmall: TextStyle(
+            color: palette.textMuted,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 1.2,
+          ),
+        );
 
     return ThemeData(
       useMaterial3: true,

@@ -40,9 +40,7 @@ class SnapshotQueueStorage {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is Map) {
-        return decoded.map(
-          (k, v) => MapEntry(k.toString(), v.toString()),
-        );
+        return decoded.map((k, v) => MapEntry(k.toString(), v.toString()));
       }
     } catch (_) {}
     return <String, String>{};
@@ -85,7 +83,8 @@ class SnapshotQueueStorage {
     return <String>{};
   }
 
-  bool hasCloudSnapshot(String noteId) => readCloudSnapshotIds().contains(noteId);
+  bool hasCloudSnapshot(String noteId) =>
+      readCloudSnapshotIds().contains(noteId);
 
   Future<void> markCloudSnapshotAvailable(String noteId) async {
     final ids = readCloudSnapshotIds();
@@ -119,18 +118,19 @@ class SnapshotSyncService {
     SnapshotCompressor? compressor,
     ConnectivityChecker? connectivityChecker,
     Future<Directory> Function()? cacheDirectoryResolver,
-  })  : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 8),
-                receiveTimeout: const Duration(seconds: 15),
-              ),
-            ),
-        _compressor = compressor ?? defaultWebpCompressor,
-        _connectivityChecker =
-            connectivityChecker ?? (() => Connectivity().checkConnectivity()),
-        _cacheDirectoryResolver =
-            cacheDirectoryResolver ?? getApplicationDocumentsDirectory;
+  }) : _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 8),
+               receiveTimeout: const Duration(seconds: 15),
+             ),
+           ),
+       _compressor = compressor ?? defaultWebpCompressor,
+       _connectivityChecker =
+           connectivityChecker ?? (() => Connectivity().checkConnectivity()),
+       _cacheDirectoryResolver =
+           cacheDirectoryResolver ?? getApplicationDocumentsDirectory;
 
   /// 与 Cloudflare Worker 单文件硬限制一致：500 KB
   static const int maxEncryptedBytes = 500 * 1024;
@@ -152,7 +152,8 @@ class SnapshotSyncService {
     required int maxDimension,
     required int quality,
   }) async {
-    final supportsNative = !kIsWeb &&
+    final supportsNative =
+        !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS ||
             defaultTargetPlatform == TargetPlatform.macOS);
@@ -201,8 +202,7 @@ class SnapshotSyncService {
   Future<bool> isUploadAllowedByPolicy(SnapshotSyncPolicy policy) async {
     if (policy == SnapshotSyncPolicy.off) return false;
     final results = await _connectivityChecker();
-    if (results.isEmpty ||
-        results.every((r) => r == ConnectivityResult.none)) {
+    if (results.isEmpty || results.every((r) => r == ConnectivityResult.none)) {
       return false;
     }
     if (policy == SnapshotSyncPolicy.always) return true;
@@ -288,9 +288,7 @@ class SnapshotSyncService {
       return cachedFile;
     }
 
-    if (!cloudEnabled ||
-        endpoint.trim().isEmpty ||
-        syncCode.trim().isEmpty) {
+    if (!cloudEnabled || endpoint.trim().isEmpty || syncCode.trim().isEmpty) {
       return null;
     }
 
@@ -323,8 +321,7 @@ class SnapshotSyncService {
   }
 
   Future<void> _updateLocalSnapshotPath(String noteId, String path) async {
-    await (db.update(db.timestampNotes)
-          ..where((t) => t.noteId.equals(noteId)))
+    await (db.update(db.timestampNotes)..where((t) => t.noteId.equals(noteId)))
         .write(TimestampNotesCompanion(snapshotPath: Value(path)));
   }
 }

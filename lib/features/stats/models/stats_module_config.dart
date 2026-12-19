@@ -36,10 +36,7 @@ enum StatsModuleId {
 /// 统计板块显示与排序持久化状态
 @immutable
 class StatsLayoutState {
-  const StatsLayoutState({
-    required this.order,
-    required this.visible,
-  });
+  const StatsLayoutState({required this.order, required this.visible});
 
   factory StatsLayoutState.defaults() {
     return StatsLayoutState(
