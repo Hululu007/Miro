@@ -286,7 +286,9 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
 
   Future<void> _syncMediaProgress({required int positionSec}) async {
     final currentStatus = MediaStatus.fromDb(widget.mediaItem.status);
-    final nextStatus = currentStatus == MediaStatus.wishlist
+    final nextStatus =
+        currentStatus == MediaStatus.wishlist ||
+            currentStatus == MediaStatus.browsed
         ? MediaStatus.watching
         : null;
     await ref

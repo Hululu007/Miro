@@ -23,6 +23,7 @@ import '../../sources/presentation/webview_sniffer_screen.dart';
 import '../../sync/providers/sync_providers.dart';
 import '../providers/library_providers.dart';
 import '../services/catalog_seed.dart';
+import '../services/maccms_catalog_service.dart';
 import '../services/metadata_models.dart';
 import 'widgets/library_online_results_panel.dart';
 import 'media_detail_screen.dart';
@@ -54,7 +55,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   bool _hasMore = true;
   int _nextPage = 1;
   int _searchToken = 0;
+  List<CatalogEntry> _catalogItems = const <CatalogEntry>[];
   bool _discoverOpen = false;
+
+  static bool _cleanedSeeded = false;
 
   @override
   void initState() {
@@ -62,7 +66,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     _searchController = TextEditingController();
     _catalogScroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadCatalogPage();
+      if (!mounted) return;
+      if (!_cleanedSeeded) {
+        _cleanedSeeded = true;
+        cleanupSeededCatalog(ref);
+      }
+      _loadCatalogPage();
     });
   }
 
@@ -73,7 +82,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (pos.pixels >= pos.maxScrollExtent - 600) _loadCatalogPage();
   }
 
-  /// 首页馆藏即片库：逐页把红牛全站目录落进本地，滚动续拉。
+  /// 馆藏即片库：只把红牛全站目录挂在列表里浏览，不写进“想看”/更不落库。
   Future<void> _loadCatalogPage() async {
     if (_loadingMore || !_hasMore) return;
     _loadingMore = true;
@@ -82,7 +91,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           .read(maccmsCatalogServiceProvider)
           .fetchPage(page: _nextPage, pageSize: _nextPage == 1 ? 100 : 50);
       if (!mounted) return;
-      await seedCatalogEntries(ref, page.items);
+      setState(() {
+        _catalogItems = <CatalogEntry>[..._catalogItems, ...page.items];
+      });
       _nextPage++;
       _hasMore = page.hasMore;
     } catch (_) {
@@ -95,13 +106,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   void _onQueryChanged(String value) {
     _searchDebounce?.cancel();
     final query = value.trim();
-    if (query.isEmpty) return;
+    if (query.isEmpty) {
+      _searchToken++;
+      setState(() => _catalogItems = const <CatalogEntry>[]);
+      _nextPage = 1;
+      _hasMore = true;
+      _loadCatalogPage();
+      return;
+    }
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
       _searchCatalog(query);
     });
   }
 
-  /// 本地库里没有的片，用片库接口按片名搜出来补进馆藏。
+  /// 片库接口按片名搜，结果只展示，同样不写库。
   Future<void> _searchCatalog(String query) async {
     final token = ++_searchToken;
     try {
@@ -109,8 +127,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           .read(maccmsCatalogServiceProvider)
           .fetchPage(query: query, page: 1, pageSize: 40);
       if (!mounted || token != _searchToken) return;
-      await seedCatalogEntries(ref, page.items);
+      setState(() => _catalogItems = page.items);
     } catch (_) {}
+  }
+
+  Future<void> _openCatalogItem(CatalogEntry entry) async {
+    await openCatalogEntry(context, ref, entry);
   }
 
   @override
@@ -336,6 +358,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: MediaStatus.values
+                      .where((st) => st != MediaStatus.browsed)
                       .map((st) {
                         final active = MediaStatus.fromDb(item.status) == st;
                         return GestureDetector(
@@ -485,6 +508,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ref.watch(allLibraryMediaProvider).value ?? const <MediaItem>[];
     final filteredMedia =
         ref.watch(filteredLibraryMediaProvider).value ?? const <MediaItem>[];
+    final queryNow = query.trim();
+    final localIds = allMedia.map((m) => m.id).toSet();
+    final catalogItems = _catalogItems
+        .where(
+          (e) =>
+              !localIds.contains(e.id) &&
+              (selectedCat == '全部' || e.category == selectedCat) &&
+              (queryNow.isEmpty || e.title.contains(queryNow)),
+        )
+        .toList();
     final airingList = ref.watch(weeklyAiringProvider);
     final sources =
         ref.watch(videoSourcesStreamProvider).value ?? const <VideoSource>[];
@@ -492,8 +525,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final recommendation = ref.watch(libraryRecommendationProvider).value;
     final onlineState = ref.watch(libraryOnlineSearchProvider);
     final mode = ref.watch(libraryModeProvider);
-    // 首次进入 / 每次打开自动更新馆藏目录（6 小时内不重复拉取）
-    ref.watch(libraryCatalogRefreshProvider);
 
     final isWide = MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
     final gridColumns = isWide ? 4 : 2;
@@ -620,7 +651,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    ReelIndexBox(text: '✦ ${filteredMedia.length} 部'),
+                    ReelIndexBox(
+                      text: '✦ ${filteredMedia.length + catalogItems.length} 部',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -1089,7 +1122,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           ),
 
           // 6. 2:3 海报网格（手机 2 列 / iPad 4 列）
-          if (filteredMedia.isEmpty)
+          if (filteredMedia.isEmpty && catalogItems.isEmpty)
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
               sliver: SliverToBoxAdapter(
@@ -1156,15 +1189,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   childAspectRatio: isWide ? 0.57 : 0.56,
                 ),
                 delegate: SliverChildBuilderDelegate((context, index) {
-                  final item = filteredMedia[index];
-                  return _LibraryPosterCard(
-                    item: item,
-                    globalEmblemId: appearance.globalEmblemId,
+                  if (index < filteredMedia.length) {
+                    final item = filteredMedia[index];
+                    return _LibraryPosterCard(
+                      item: item,
+                      globalEmblemId: appearance.globalEmblemId,
+                      applyPrintFilter: appearance.posterPrintFilter,
+                      onTap: () => MediaDetailScreen.open(context, item.id),
+                      onLongPress: () => _showMediaQuickActions(item),
+                    );
+                  }
+                  final entry = catalogItems[index - filteredMedia.length];
+                  return _CatalogPosterCard(
+                    entry: entry,
                     applyPrintFilter: appearance.posterPrintFilter,
-                    onTap: () => MediaDetailScreen.open(context, item.id),
-                    onLongPress: () => _showMediaQuickActions(item),
+                    onTap: () => _openCatalogItem(entry),
                   );
-                }, childCount: filteredMedia.length),
+                }, childCount: filteredMedia.length + catalogItems.length),
               ),
             ),
         ],
@@ -1386,6 +1427,77 @@ class _LibraryPosterCard extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'monospace',
               fontSize: 10,
+              color: palette.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CatalogPosterCard extends StatelessWidget {
+  const _CatalogPosterCard({
+    required this.entry,
+    required this.applyPrintFilter,
+    required this.onTap,
+  });
+
+  final CatalogEntry entry;
+  final bool applyPrintFilter;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.reelPalette;
+    return GestureDetector(
+      key: Key('library-catalog-${entry.id}'),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: AspectRatio(
+              aspectRatio: 2 / 3,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0D1113),
+                  border: Border.all(color: palette.borderStrong, width: 1.5),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: palette.shadowHard,
+                      offset: const Offset(3, 3),
+                      blurRadius: 0,
+                    ),
+                  ],
+                ),
+                child: PrintPosterArt(
+                  title: entry.title,
+                  subtitle: entry.year,
+                  posterUrl: entry.posterUrl.isEmpty ? null : entry.posterUrl,
+                  applyPrintFilter: applyPrintFilter,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            entry.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: palette.text,
+            ),
+          ),
+          Text(
+            '${entry.year.isNotEmpty ? entry.year : '—'} · ${entry.category}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 9,
               color: palette.textMuted,
             ),
           ),

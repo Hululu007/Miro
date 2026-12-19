@@ -348,6 +348,8 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
           onHold += count;
         case MediaStatus.dropped:
           dropped += count;
+        case MediaStatus.browsed:
+          total -= count;
       }
     }
 

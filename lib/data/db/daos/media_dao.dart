@@ -57,7 +57,9 @@ class MediaDao extends DatabaseAccessor<AppDatabase> with _$MediaDaoMixin {
   Stream<List<MediaItem>> watchLibrary({String? category, String? query}) {
     final stmt = select(mediaItems);
     stmt.where((t) {
-      Expression<bool> cond = const Constant<bool>(true);
+      Expression<bool> cond = t.status
+          .equals(MediaStatus.browsed.dbValue)
+          .not();
       if (category != null && category.isNotEmpty && category != '全部') {
         cond = cond & t.category.equals(category);
       }

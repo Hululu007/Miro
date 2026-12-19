@@ -4,7 +4,10 @@ enum MediaStatus {
   wishlist('wishlist', '想看'),
   completed('completed', '看完'),
   onHold('on_hold', '搁置'),
-  dropped('dropped', '抛弃');
+  dropped('dropped', '抛弃'),
+
+  /// 片库浏览用的临时记录，不进首页/统计
+  browsed('browsed', '片库');
 
   const MediaStatus(this.dbValue, this.label);
 
