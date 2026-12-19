@@ -146,8 +146,8 @@ void main() {
       expect(notes.first.mediaTimestampSec, 980);
       expect(notes.first.noteText, '芙莉莲抬头望向星空的构图绝美');
 
-      // Advance 2 more seconds then finish & archive
-      await tester.pump(const Duration(seconds: 2));
+      // Advance 12 more seconds (>= min record 10s) then finish & archive
+      await tester.pump(const Duration(seconds: 12));
       await tester.tap(find.byKey(const Key('player-finish-button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -157,7 +157,7 @@ void main() {
       // 1 seeded session + 1 newly archived session
       expect(sessions.length, 2);
       final newest = sessions.first;
-      expect(newest.wallDurationSec, greaterThanOrEqualTo(5));
+      expect(newest.wallDurationSec, greaterThanOrEqualTo(10));
 
       await unmountAndFlushDriftTimers(tester);
     },

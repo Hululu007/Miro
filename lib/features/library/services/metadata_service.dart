@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/reel_emblems.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/db/models/db_enums.dart';
 import 'metadata_models.dart';
+import 'metadata_preferences.dart';
 
 /// TMDB + Bangumi 元数据双轨检索与关联推荐服务
 ///
@@ -241,6 +244,528 @@ class MetadataService {
       if (results.length >= limit) break;
     }
     return results;
+  }
+
+
+  static const String _mobileUa =
+      'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/131.0.0.0 Mobile Safari/537.36';
+  static const String _desktopUa =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  static const String _biliCookie = 'buvid3=3F4A1B2C-9D8E-4F7A-B6C5-D4E3F2A1B0C9infoc';
+
+  static Map<String, dynamic>? _asMap(dynamic raw) {
+    if (raw is Map<String, dynamic>) return raw;
+    if (raw is String) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) return decoded;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  static String _stripHtml(String raw) {
+    return raw
+        .replaceAll(RegExp(r'<[^>]+>'), '')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .trim();
+  }
+
+  static double? _numToDouble(dynamic v) {
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v);
+    return null;
+  }
+
+  /// 豆瓣移动端搜索（无需 API Key）
+  Future<List<MetadataCandidate>> searchDouban(
+    String query, {
+    int limit = 8,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const <MetadataCandidate>[];
+    final response = await _dio.get<dynamic>(
+      'https://m.douban.com/rexxar/api/v2/search',
+      queryParameters: <String, Object>{'q': trimmed, 'scope': 'movies'},
+      options: Options(
+        headers: <String, Object>{
+          'User-Agent': _mobileUa,
+          'Referer': 'https://m.douban.com/search/',
+        },
+      ),
+    );
+    final data = _asMap(response.data);
+    final subjects = _asMap(data?['subjects']);
+    final rawList = subjects?['items'];
+    if (rawList is! List) return const <MetadataCandidate>[];
+    final results = <MetadataCandidate>[];
+    for (final raw in rawList) {
+      final item = _asMap(raw);
+      if (item == null) continue;
+      final target = _asMap(item['target']) ?? item;
+      final id = (target['id'] ?? item['target_id'])?.toString() ?? '';
+      final title = (target['title'] as String?)?.trim() ?? '';
+      if (id.isEmpty || title.isEmpty) continue;
+      final uri = (target['uri'] as String?) ?? '';
+      final isMovie = uri.contains('/movie/');
+      final pubdate = (target['pubdate'] as String?) ?? '';
+      final year = (target['year'] as String?)?.trim().isNotEmpty == true
+          ? (target['year'] as String).trim()
+          : (pubdate.length >= 4 ? pubdate.substring(0, 4) : '');
+      final cover = (target['cover_url'] as String?)?.trim();
+      final pic = _asMap(target['pic']);
+      final poster = cover?.isNotEmpty == true
+          ? cover
+          : (pic?['normal'] as String?) ?? (pic?['large'] as String?);
+      double? rating;
+      final ratingMap = _asMap(target['rating']);
+      if (ratingMap != null) rating = _numToDouble(ratingMap['value']);
+      final cardSub = (target['card_subtitle'] as String?) ?? '';
+      final category = isMovie
+          ? MediaCategories.movie
+          : (cardSub.contains('动画') || uri.contains('/anime/')
+              ? MediaCategories.animeJp
+              : MediaCategories.dramaCn);
+      results.add(
+        MetadataCandidate(
+          externalId: 'douban_$id',
+          provider: MetadataProviderType.douban,
+          title: title,
+          category: category,
+          year: year,
+          posterUrl: poster,
+          totalEpisodes: isMovie ? 1 : 0,
+          overview: (target['abstract'] as String?)?.trim() ?? '',
+          rating: rating,
+          emblemId: ReelEmblems.forSeed(title).id,
+          externalUrl: 'https://movie.douban.com/subject/$id/',
+        ),
+      );
+      if (results.length >= limit) break;
+    }
+    return results;
+  }
+
+  /// 补全豆瓣条目详情（简介、海报、集数、评分）
+  Future<MetadataCandidate> fetchDoubanDetail(
+    MetadataCandidate candidate,
+  ) async {
+    final id = candidate.externalId.replaceFirst('douban_', '');
+    final order = candidate.category == MediaCategories.movie
+        ? const <String>['movie', 'tv']
+        : const <String>['tv', 'movie'];
+    for (final kind in order) {
+      try {
+        final response = await _dio.get<dynamic>(
+          'https://m.douban.com/rexxar/api/v2/$kind/$id',
+          options: Options(
+            headers: <String, Object>{
+              'User-Agent': _mobileUa,
+              'Referer': 'https://m.douban.com/',
+            },
+          ),
+        );
+        final data = _asMap(response.data);
+        if (data == null || (data['title'] as String?)?.trim().isEmpty == true) {
+          continue;
+        }
+        final title = (data['title'] as String).trim();
+        final pic = _asMap(data['pic']);
+        final poster = (pic?['large'] as String?) ??
+            (pic?['normal'] as String?) ??
+            (data['cover_url'] as String?) ??
+            candidate.posterUrl;
+        final ratingMap = _asMap(data['rating']);
+        final durationList = data['durations'];
+        final isMovie = kind == 'movie';
+        final episodes = (data['episodes_count'] as num?)?.toInt() ??
+            (durationList is List && durationList.isNotEmpty ? 1 : 0);
+        return MetadataCandidate(
+          externalId: candidate.externalId,
+          provider: MetadataProviderType.douban,
+          title: title,
+          originalTitle: (data['original_title'] as String?)?.trim() ?? '',
+          category: candidate.category,
+          year: (data['year'] as String?)?.trim() ?? candidate.year,
+          posterUrl: poster,
+          totalEpisodes: isMovie ? 1 : episodes,
+          overview: (data['intro'] as String?)?.trim() ?? candidate.overview,
+          rating: ratingMap != null
+              ? _numToDouble(ratingMap['value']) ?? candidate.rating
+              : candidate.rating,
+          emblemId: ReelEmblems.forSeed(title).id,
+          externalUrl: candidate.externalUrl,
+        );
+      } catch (_) {
+        // 尝试另一种条目类型
+      }
+    }
+    return candidate;
+  }
+
+  /// B 站视频搜索（无需登录，带游客 cookie 规避 412）
+  Future<List<MetadataCandidate>> searchBilibili(
+    String query, {
+    int limit = 8,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const <MetadataCandidate>[];
+    final response = await _dio.get<dynamic>(
+      'https://api.bilibili.com/x/web-interface/search/type',
+      queryParameters: <String, Object>{
+        'search_type': 'video',
+        'keyword': trimmed,
+        'page': 1,
+      },
+      options: Options(
+        headers: <String, Object>{
+          'User-Agent': _desktopUa,
+          'Referer': 'https://search.bilibili.com/',
+          'Cookie': _biliCookie,
+        },
+      ),
+    );
+    final data = _asMap(response.data);
+    final payload = _asMap(data?['data']);
+    final rawList = payload?['result'];
+    if (rawList is! List) return const <MetadataCandidate>[];
+    final results = <MetadataCandidate>[];
+    for (final raw in rawList) {
+      final item = _asMap(raw);
+      if (item == null) continue;
+      final bvid = (item['bvid'] as String?)?.trim() ?? '';
+      final title = _stripHtml((item['title'] as String?) ?? '');
+      if (bvid.isEmpty || title.isEmpty) continue;
+      final pic = (item['pic'] as String?)?.trim() ?? '';
+      final poster = pic.startsWith('//') ? 'https:$pic' : pic;
+      final desc = _stripHtml((item['description'] as String?) ?? '');
+      final author = (item['author'] as String?)?.trim() ?? '';
+      results.add(
+        MetadataCandidate(
+          externalId: 'bili_$bvid',
+          provider: MetadataProviderType.bilibili,
+          title: title,
+          originalTitle: author.isNotEmpty ? 'UP主：$author' : '',
+          category: MediaCategories.movie,
+          posterUrl: poster.isNotEmpty ? poster : null,
+          totalEpisodes: 1,
+          overview: desc,
+          emblemId: ReelEmblems.forSeed(title).id,
+          externalUrl: 'https://www.bilibili.com/video/$bvid',
+        ),
+      );
+      if (results.length >= limit) break;
+    }
+    return results;
+  }
+
+  Future<Map<String, dynamic>?> _fetchBilibiliView(String bvid) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        'https://api.bilibili.com/x/web-interface/view',
+        queryParameters: <String, Object>{'bvid': bvid},
+        options: Options(
+          headers: <String, Object>{
+            'User-Agent': _desktopUa,
+            'Referer': 'https://www.bilibili.com/',
+            'Cookie': _biliCookie,
+          },
+        ),
+      );
+      final data = _asMap(response.data);
+      if (data?['code'] != 0) return null;
+      return _asMap(data?['data']);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 补全 B 站视频详情（简介、海报）
+  Future<MetadataCandidate> fetchBilibiliDetail(
+    MetadataCandidate candidate,
+  ) async {
+    final bvid = candidate.externalId.replaceFirst('bili_', '');
+    final view = await _fetchBilibiliView(bvid);
+    if (view == null) return candidate;
+    final title = (view['title'] as String?)?.trim();
+    final pic = (view['pic'] as String?)?.trim() ?? '';
+    final owner = _asMap(view['owner']);
+    return MetadataCandidate(
+      externalId: candidate.externalId,
+      provider: MetadataProviderType.bilibili,
+      title: title?.isNotEmpty == true ? title! : candidate.title,
+      originalTitle: (owner?['name'] as String?) != null
+          ? 'UP主：${owner!['name']}'
+          : candidate.originalTitle,
+      category: candidate.category,
+      year: candidate.year,
+      posterUrl: pic.isNotEmpty ? pic : candidate.posterUrl,
+      totalEpisodes: 1,
+      overview: (view['desc'] as String?)?.trim() ?? candidate.overview,
+      emblemId: candidate.emblemId,
+      externalUrl: candidate.externalUrl,
+    );
+  }
+
+  /// 拉取豆瓣 / B 站热门短评；其余站点返回空列表
+  Future<List<ExternalComment>> fetchExternalComments(
+    MetadataCandidate candidate, {
+    int limit = 8,
+  }) async {
+    if (candidate.provider == MetadataProviderType.douban) {
+      final id = candidate.externalId.replaceFirst('douban_', '');
+      final kinds = candidate.category == MediaCategories.movie
+          ? const <String>['movie', 'tv']
+          : const <String>['tv', 'movie'];
+      for (final kind in kinds) {
+        try {
+          final response = await _dio.get<dynamic>(
+            'https://m.douban.com/rexxar/api/v2/$kind/$id/interests',
+            queryParameters: <String, Object>{
+              'count': limit,
+              'order_by': 'hot',
+            },
+            options: Options(
+              headers: <String, Object>{
+                'User-Agent': _mobileUa,
+                'Referer': 'https://m.douban.com/',
+              },
+            ),
+          );
+          final data = _asMap(response.data);
+          final rawList = data?['interests'];
+          if (rawList is! List || rawList.isEmpty) continue;
+          final comments = <ExternalComment>[];
+          for (final raw in rawList) {
+            final item = _asMap(raw);
+            if (item == null) continue;
+            final text = (item['comment'] as String?)?.trim() ?? '';
+            if (text.isEmpty) continue;
+            final user = _asMap(item['user']);
+            final ratingMap = _asMap(item['rating']);
+            final rawTime = (item['create_time'] as String?) ?? '';
+            comments.add(
+              ExternalComment(
+                author: (user?['name'] as String?)?.trim() ?? '豆瓣用户',
+                content: text,
+                rating: ratingMap != null
+                    ? _numToDouble(ratingMap['value'])
+                    : null,
+                timeLabel: rawTime.length >= 10
+                    ? rawTime.substring(0, 10)
+                    : rawTime,
+              ),
+            );
+            if (comments.length >= limit) break;
+          }
+          if (comments.isNotEmpty) return comments;
+        } catch (_) {
+          // 尝试另一种条目类型
+        }
+      }
+      return const <ExternalComment>[];
+    }
+    if (candidate.provider == MetadataProviderType.bilibili) {
+      final bvid = candidate.externalId.replaceFirst('bili_', '');
+      final view = await _fetchBilibiliView(bvid);
+      final aid = (view?['aid'] as num?)?.toInt();
+      if (aid == null) return const <ExternalComment>[];
+      try {
+        final response = await _dio.get<dynamic>(
+          'https://api.bilibili.com/x/v2/reply',
+          queryParameters: <String, Object>{
+            'type': 1,
+            'oid': aid,
+            'sort': 2,
+            'ps': limit,
+            'pn': 1,
+          },
+          options: Options(
+            headers: <String, Object>{
+              'User-Agent': _desktopUa,
+              'Referer': 'https://www.bilibili.com/video/$bvid',
+              'Cookie': _biliCookie,
+            },
+          ),
+        );
+        final data = _asMap(response.data);
+        final payload = _asMap(data?['data']);
+        final rawList = payload?['replies'];
+        if (rawList is! List) return const <ExternalComment>[];
+        final comments = <ExternalComment>[];
+        for (final raw in rawList) {
+          final item = _asMap(raw);
+          if (item == null) continue;
+          final content = _asMap(item['content']);
+          final text = (content?['message'] as String?)?.trim() ?? '';
+          if (text.isEmpty) continue;
+          final member = _asMap(item['member']);
+          final ctime = (item['ctime'] as num?)?.toInt() ?? 0;
+          final date = ctime > 0
+              ? DateTime.fromMillisecondsSinceEpoch(ctime * 1000)
+              : null;
+          comments.add(
+            ExternalComment(
+              author: (member?['uname'] as String?)?.trim() ?? 'B站用户',
+              content: text,
+              likes: (item['like'] as num?)?.toInt() ?? 0,
+              timeLabel: date == null
+                  ? ''
+                  : '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+            ),
+          );
+          if (comments.length >= limit) break;
+        }
+        return comments;
+      } catch (_) {
+        return const <ExternalComment>[];
+      }
+    }
+    return const <ExternalComment>[];
+  }
+
+  /// 按设置中的站点优先级检索：前者有结果即返回，无结果才依次递补
+  Future<List<MetadataCandidate>> searchOrdered(
+    String query, {
+    required List<MetadataSourceSite> order,
+    int limit = 12,
+    String? categoryFilter,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const <MetadataCandidate>[];
+    for (final site in order) {
+      List<MetadataCandidate> batch;
+      try {
+        batch = switch (site) {
+          MetadataSourceSite.douban => await searchDouban(trimmed, limit: limit),
+          MetadataSourceSite.bilibili =>
+            await searchBilibili(trimmed, limit: limit),
+          MetadataSourceSite.bangumi => await searchBangumi(trimmed, limit: limit),
+          MetadataSourceSite.tmdb => await searchTmdb(trimmed, limit: limit),
+        };
+      } catch (_) {
+        batch = const <MetadataCandidate>[];
+      }
+      if (categoryFilter != null &&
+          categoryFilter.isNotEmpty &&
+          categoryFilter != '全部') {
+        batch = batch
+            .where((e) => e.category == categoryFilter)
+            .toList(growable: false);
+      }
+      if (batch.isNotEmpty) {
+        return batch.take(limit).toList(growable: false);
+      }
+    }
+    return const <MetadataCandidate>[];
+  }
+
+  /// 影库「发现好片」：豆瓣一周口碑榜 + Bangumi 高分动画（无需 Key）
+  Future<List<MetadataCandidate>> discoverFilms({int limit = 18}) async {
+    final results = <MetadataCandidate>[];
+    try {
+      final response = await _dio.get<dynamic>(
+        'https://m.douban.com/rexxar/api/v2/subject_collection/'
+        'movie_weekly_best/items',
+        queryParameters: <String, Object>{'count': 10},
+        options: Options(
+          headers: <String, Object>{
+            'User-Agent': _mobileUa,
+            'Referer': 'https://m.douban.com/',
+          },
+        ),
+      );
+      final data = _asMap(response.data);
+      final rawList = data?['subject_collection_items'];
+      if (rawList is List) {
+        for (final raw in rawList) {
+          final item = _asMap(raw);
+          if (item == null) continue;
+          final id = item['id']?.toString() ?? '';
+          final title = (item['title'] as String?)?.trim() ?? '';
+          if (id.isEmpty || title.isEmpty) continue;
+          final pic = _asMap(item['pic']);
+          final ratingMap = _asMap(item['rating']);
+          final cardSub = (item['card_subtitle'] as String?) ?? '';
+          final isTv = (item['type'] as String?) == 'tv';
+          results.add(
+            MetadataCandidate(
+              externalId: 'douban_$id',
+              provider: MetadataProviderType.douban,
+              title: title,
+              category: isTv ? MediaCategories.dramaCn : MediaCategories.movie,
+              year: (item['year'] as String?)?.trim() ?? '',
+              posterUrl: (pic?['large'] as String?) ?? (pic?['normal'] as String?),
+              totalEpisodes: isTv ? 0 : 1,
+              overview: cardSub,
+              rating: ratingMap != null ? _numToDouble(ratingMap['value']) : null,
+              emblemId: ReelEmblems.forSeed(title).id,
+              externalUrl: 'https://movie.douban.com/subject/$id/',
+            ),
+          );
+        }
+      }
+    } catch (_) {}
+    try {
+      final response = await _dio.get<dynamic>(
+        'https://api.bgm.tv/v0/subjects',
+        queryParameters: <String, Object>{
+          'type': 2,
+          'limit': 8,
+          'offset': 0,
+          'sort': 'rank',
+        },
+        options: Options(
+          headers: <String, Object>{
+            'User-Agent': 'ReelLog/1.0 (https://github.com/satakeaya63-source/Miro)',
+          },
+        ),
+      );
+      final data = response.data;
+      final rawList = data is Map<String, dynamic> ? data['data'] : null;
+      if (rawList is List) {
+        for (final raw in rawList) {
+          final item = _asMap(raw);
+          if (item == null) continue;
+          final id = item['id'];
+          final name = (item['name_cn'] as String?)?.trim().isNotEmpty == true
+              ? (item['name_cn'] as String).trim()
+              : ((item['name'] as String?) ?? '').trim();
+          if (id == null || name.isEmpty) continue;
+          final images = _asMap(item['images']);
+          final ratingMap = _asMap(item['rating']);
+          final date = (item['date'] as String?) ?? '';
+          results.add(
+            MetadataCandidate(
+              externalId: 'bgm_$id',
+              provider: MetadataProviderType.bangumi,
+              title: name,
+              category: MediaCategories.animeJp,
+              year: date.length >= 4 ? date.substring(0, 4) : '',
+              posterUrl: (images?['large'] as String?) ??
+                  (images?['common'] as String?),
+              totalEpisodes: (item['eps'] as num?)?.toInt() ?? 0,
+              overview: (item['summary'] as String?)?.trim() ?? '',
+              rating: ratingMap != null ? _numToDouble(ratingMap['score']) : null,
+              emblemId: ReelEmblems.forSeed(name).id,
+            ),
+          );
+        }
+      }
+    } catch (_) {}
+    final seen = <String>{};
+    final deduped = <MetadataCandidate>[];
+    for (final item in results) {
+      if (seen.add('${item.title}_${item.year}')) deduped.add(item);
+      if (deduped.length >= limit) break;
+    }
+    return deduped;
   }
 
   /// 猜你喜欢：优先结合本地高时长/高分作品与 TMDB/Bangumi 关联接口计算，离线时无缝回退至本地高契合待看作品

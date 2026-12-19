@@ -8,8 +8,10 @@ import '../../../core/widgets/reel_star.dart';
 import '../../../data/db/models/stats_models.dart';
 import '../models/stats_module_config.dart';
 import '../providers/stats_providers.dart';
+import '../../../data/db/db_provider.dart';
 import 'widgets/badge_hall_card.dart';
 import 'widgets/module_manager_dialog.dart';
+import 'widgets/reviews_archive_card.dart';
 import 'widgets/stats_overview_cards.dart';
 import 'widgets/stats_visual_cards.dart';
 
@@ -21,6 +23,7 @@ class StatsScreen extends ConsumerWidget {
   const StatsScreen({super.key});
 
   Widget _buildModuleWidget({
+    required WidgetRef ref,
     required StatsModuleId id,
     required StatsDashboardData data,
     required String? globalEmblemId,
@@ -39,6 +42,9 @@ class StatsScreen extends ConsumerWidget {
       StatsModuleId.timeline => TimelineLedgerCard(
         entries: data.timeline,
         globalEmblemId: globalEmblemId,
+        onDeleteEntry: (entry) => ref
+            .read(sessionDaoProvider)
+            .deleteById(entry.sessionId),
       ),
       StatsModuleId.moon => LunarHeatmapCard(buckets: data.heatmap),
       StatsModuleId.dial => AstronomicalDialCard(
@@ -51,6 +57,7 @@ class StatsScreen extends ConsumerWidget {
       StatsModuleId.completion => CompletionLedgerCard(
         completion: data.completion,
       ),
+      StatsModuleId.reviews => const ReviewsArchiveCard(),
     };
   }
 
@@ -212,6 +219,7 @@ class StatsScreen extends ConsumerWidget {
               final cards = visibleIds
                   .map(
                     (id) => _buildModuleWidget(
+                      ref: ref,
                       id: id,
                       data: data,
                       globalEmblemId: appearance.globalEmblemId,

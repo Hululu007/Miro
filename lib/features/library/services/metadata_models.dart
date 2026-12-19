@@ -9,7 +9,9 @@ import '../../../data/db/models/media_meta.dart';
 enum MetadataProviderType {
   bangumi('BGM'),
   tmdb('TMDB'),
-  local('LOCAL');
+  local('LOCAL'),
+  douban('豆瓣'),
+  bilibili('B站');
 
   const MetadataProviderType(this.badge);
   final String badge;
@@ -31,6 +33,7 @@ class MetadataCandidate {
     this.rating,
     this.airWeekday,
     this.emblemId = 'star',
+    this.externalUrl = '',
   });
 
   /// 符合 SPEC 4.1 的规范 ID，例如 `tmdb_tv_1234`、`tmdb_movie_567`、`bgm_400602`
@@ -47,6 +50,9 @@ class MetadataCandidate {
   final int? airWeekday;
   final String emblemId;
 
+  /// 外部详情页地址（豆瓣条目页 / B 站视频页）
+  final String externalUrl;
+
   /// 转换为可直接写入 `media_items` 的 Drift Companion
   MediaItemsCompanion toMediaCompanion({
     MediaStatus status = MediaStatus.wishlist,
@@ -60,6 +66,9 @@ class MetadataCandidate {
       tintColor: _tintForCategory(category),
       epLabel: epLabel,
       playbillTag: '$category · $epLabel',
+      overview: overview,
+      externalUrl: externalUrl,
+      rating: rating,
     );
     return MediaItemsCompanion.insert(
       id: externalId,
@@ -91,6 +100,24 @@ class MetadataCandidate {
         return const Color(0xFF2E5254);
     }
   }
+}
+
+/// 外部站点热门短评（豆瓣 / B 站）
+@immutable
+class ExternalComment {
+  const ExternalComment({
+    required this.author,
+    required this.content,
+    this.rating,
+    this.likes = 0,
+    this.timeLabel = '',
+  });
+
+  final String author;
+  final String content;
+  final double? rating;
+  final int likes;
+  final String timeLabel;
 }
 
 /// 影库「猜你喜欢」推荐条目（支持本地高时长/高分回退与远端关联推荐）

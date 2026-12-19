@@ -342,10 +342,12 @@ class TimelineLedgerCard extends StatelessWidget {
     super.key,
     required this.entries,
     required this.globalEmblemId,
+    this.onDeleteEntry,
   });
 
   final List<WatchTimelineEntry> entries;
   final String? globalEmblemId;
+  final Future<void> Function(WatchTimelineEntry entry)? onDeleteEntry;
 
   String _formatDateTag(DateTime utc) {
     final local = utc.toLocal();
@@ -482,6 +484,57 @@ class TimelineLedgerCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (onDeleteEntry != null) ...<Widget>[
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          key: Key(
+                            'stats-timeline-delete-${entry.sessionId}',
+                          ),
+                          onTap: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                backgroundColor: palette.surface,
+                                title: const Text('删除这条观看记录？'),
+                                content: Text(
+                                  '${entry.mediaTitle} · '
+                                  '${DurationFormatter.formatCompact(entry.wallDurationSec)}',
+                                ),
+                                actions: <Widget>[
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(false),
+                                    child: const Text('保留'),
+                                  ),
+                                  TextButton(
+                                    key: const Key('timeline-delete-confirm'),
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(true),
+                                    child: const Text('删除'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed == true) {
+                              await onDeleteEntry!(entry);
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              '删除',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: palette.accent,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 );

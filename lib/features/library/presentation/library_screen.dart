@@ -23,7 +23,9 @@ import '../../sync/providers/sync_providers.dart';
 import '../providers/library_providers.dart';
 import '../services/metadata_models.dart';
 import 'widgets/library_online_results_panel.dart';
+import 'media_detail_screen.dart';
 import 'widgets/manual_log_dialog.dart';
+import 'bilibili_shell_screen.dart';
 
 /// 私人影库页（视觉严格对齐 docs/prototype.html 5.2，零装饰数字序号）
 ///
@@ -44,6 +46,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   late final TextEditingController _searchController;
+  bool _discoverOpen = false;
 
   @override
   void initState() {
@@ -105,8 +108,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _importMetadataCandidate(MetadataCandidate candidate) async {
+    var resolved = candidate;
+    try {
+      if (candidate.provider == MetadataProviderType.douban) {
+        resolved = await ref
+            .read(metadataServiceProvider)
+            .fetchDoubanDetail(candidate);
+      } else if (candidate.provider == MetadataProviderType.bilibili) {
+        resolved = await ref
+            .read(metadataServiceProvider)
+            .fetchBilibiliDetail(candidate);
+      }
+    } catch (_) {}
     await ref.read(mediaDaoProvider).upsertMedia(
-          candidate.toMediaCompanion(status: MediaStatus.wishlist),
+          resolved.toMediaCompanion(status: MediaStatus.wishlist),
         );
     unawaited(
       ref
@@ -144,13 +159,25 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     SourceSearchResult hit,
     List<MediaItem> allMedia,
   ) async {
-    final matched = allMedia.where((m) => m.title.contains(hit.title)).firstOrNull;
+    final cleanTitle = hit.title
+        .replaceAll(RegExp(r'[\[【(（].*?[\]】)）]'), '')
+        .replaceAll(RegExp(r'(第\s*\d+\s*[集话期]|EP?\.?\s*\d+).*$', caseSensitive: false), '')
+        .trim();
+    final matched = allMedia.where((m) {
+      if (m.title == hit.title || m.title == cleanTitle) return true;
+      if (cleanTitle.length >= 2 &&
+          (m.title.contains(cleanTitle) || cleanTitle.contains(m.title))) {
+        return true;
+      }
+      return false;
+    }).firstOrNull;
     MediaItem target;
     if (matched != null) {
       target = matched;
     } else {
       final now = DateTime.now().toUtc();
-      final id = 'src_${hit.sourceId}_${hit.title.hashCode.abs()}';
+      final slug = cleanTitle.isEmpty ? hit.title : cleanTitle;
+      final id = 'src_${hit.sourceId}_${Uri.encodeComponent(slug)}';
       await ref.read(mediaDaoProvider).upsertMedia(
         MediaItemsCompanion.insert(
           id: id,
@@ -363,6 +390,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         );
       }
     }
+  }
+
+  Future<void> _openCandidate(MetadataCandidate candidate) async {
+    await _importMetadataCandidate(candidate);
+    if (!mounted) return;
+    await MediaDetailScreen.open(context, candidate.externalId);
   }
 
   @override
@@ -821,6 +854,78 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
           ),
 
+          // 发现好片 + 内置 B 站入口
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: GestureDetector(
+                          key: const Key('library-discover-btn'),
+                          onTap: () => setState(
+                            () => _discoverOpen = !_discoverOpen,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.surface,
+                              border: Border.all(color: palette.borderStrong),
+                            ),
+                            child: Text(
+                              _discoverOpen ? '收起发现好片' : '✦ 发现好片',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: palette.text,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GestureDetector(
+                          key: const Key('library-bilibili-btn'),
+                          onTap: () => BilibiliShellScreen.open(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.surface,
+                              border: Border.all(color: palette.borderStrong),
+                            ),
+                            child: Text(
+                              'B站 · 登录看片',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: palette.text,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_discoverOpen) _DiscoverStrip(onPick: _openCandidate),
+                ],
+              ),
+            ),
+          ),
+
           // 6. 2:3 海报网格（手机 2 列 / iPad 4 列）
           if (filteredMedia.isEmpty)
             SliverPadding(
@@ -895,11 +1000,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       item: item,
                       globalEmblemId: appearance.globalEmblemId,
                       applyPrintFilter: appearance.posterPrintFilter,
-                      onTap: () => ReelPlaybackLauncher.launch(
-                        context: context,
-                        ref: ref,
-                        item: item,
-                      ),
+                      onTap: () =>
+                          MediaDetailScreen.open(context, item.id),
                       onLongPress: () => _showMediaQuickActions(item),
                     );
                   },
@@ -909,6 +1011,106 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _DiscoverStrip extends ConsumerWidget {
+  const _DiscoverStrip({required this.onPick});
+
+  final ValueChanged<MetadataCandidate> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.reelPalette;
+    final async = ref.watch(libraryDiscoverProvider);
+    return async.when(
+      loading: () => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(
+          '正在从豆瓣一周口碑榜和 Bangumi 取片…',
+          style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+        ),
+      ),
+      error: (_, _) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(
+          '联网取片失败，检查网络后再试。',
+          style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+        ),
+      ),
+      data: (items) {
+        if (items.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              '这次没取到片单，稍后再试。',
+              style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+            ),
+          );
+        }
+        return SizedBox(
+          height: 196,
+          child: ListView.separated(
+            padding: const EdgeInsets.only(top: 10),
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final c = items[index];
+              return GestureDetector(
+                key: Key('discover-card-${c.externalId}'),
+                onTap: () => onPick(c),
+                child: SizedBox(
+                  width: 92,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(
+                        child: AspectRatio(
+                          aspectRatio: 2 / 3,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: palette.borderStrong),
+                            ),
+                            child: PrintPosterArt(
+                              title: c.title,
+                              subtitle: c.year,
+                              posterUrl: c.posterUrl,
+                              applyPrintFilter: false,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        c.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: palette.text,
+                        ),
+                      ),
+                      Text(
+                        '${c.provider.badge} · ${c.year.isNotEmpty ? c.year : c.category}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 9,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

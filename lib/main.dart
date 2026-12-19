@@ -7,6 +7,7 @@ import 'app/app.dart';
 import 'core/theme/theme_controller.dart';
 import 'data/db/app_database.dart';
 import 'data/db/db_provider.dart';
+import 'data/db/seed/builtin_source_seeder.dart';
 import 'data/db/seed/demo_seed_service.dart';
 
 Future<void> main() async {
@@ -15,6 +16,7 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final db = AppDatabase();
   await DemoSeedService.seedIfEmpty(db);
+  await BuiltInSourceSeeder.seedIfNeeded(db, prefs);
 
   runApp(
     ProviderScope(

@@ -118,6 +118,7 @@ class WatchTimerEngine {
     double initialPlaybackSpeed = 1.0,
     this.sliceIdleThreshold = const Duration(minutes: 10),
     this.sleepDetectionThreshold = const Duration(minutes: 150),
+    this.minRecordWallSec = 10,
     DateTime Function()? clock,
     String Function()? idGenerator,
     this.onSliceSettled,
@@ -145,6 +146,9 @@ class WatchTimerEngine {
 
   /// 连续无触控防睡着检测阈值（默认 2.5 小时 = 150 分钟）
   final Duration sleepDetectionThreshold;
+
+  /// 单段有效观看不足该秒数时不落库（防误触；默认 10 秒）
+  final int minRecordWallSec;
 
   final DateTime Function() _clock;
   final String Function() _idGenerator;
@@ -368,6 +372,16 @@ class WatchTimerEngine {
 
   WatchSessionSlice? _settleCurrentSegment({required DateTime endTimeUtc}) {
     if (_segmentWallSec <= 0) {
+      return null;
+    }
+
+    // ponytail: 不足最短有效观看秒数直接丢弃，不算「看过」也不写记录
+    if (_segmentWallSec < minRecordWallSec) {
+      _segmentWallSec = 0;
+      _segmentMediaSecAccum = 0.0;
+      _lastActiveUtc = null;
+      _sleepAlertTriggeredForSegment = false;
+      _awaitingNewSegmentOnResume = false;
       return null;
     }
 

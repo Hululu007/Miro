@@ -248,6 +248,8 @@ class MediaKitReelEngine implements ReelMediaEngine {
         start: targetPos > Duration.zero ? targetPos : null,
       );
       await _player!.open(media, play: autoPlay);
+      // ponytail: libmpv 的 buffering 流在首帧后不一定再发 false，open 完成即解除乐观缓冲标记，避免永远不计时
+      _emit(_snapshot.copyWith(isPlaying: autoPlay, isBuffering: false));
       if (preservedRate != 1.0) {
         await _player!.setRate(preservedRate);
       }

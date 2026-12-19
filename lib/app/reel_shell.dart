@@ -12,7 +12,7 @@ import '../features/home/providers/home_providers.dart';
 import '../features/library/presentation/library_screen.dart';
 import '../features/player/engine/sleep_guard_storage.dart';
 import '../features/player/presentation/sleep_guard_dialog.dart';
-import '../features/reviews/presentation/reviews_screen.dart';
+import '../features/library/presentation/watched_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/stats/presentation/stats_screen.dart';
 import '../features/sync/providers/sync_providers.dart';
@@ -96,7 +96,7 @@ class _ReelShellState extends ConsumerState<ReelShell>
       HomeScreen(),
       LibraryScreen(),
       StatsScreen(),
-      ReviewsScreen(),
+      WatchedScreen(),
       SettingsScreen(),
     ];
 

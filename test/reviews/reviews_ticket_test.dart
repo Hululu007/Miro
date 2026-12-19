@@ -67,12 +67,26 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      // Navigate to Reviews tab
+      // 影评票根已迁移到统计分页：先确认「看过」分页替换了原影评页
       await tester.tap(find.byKey(const Key('nav-tab-reviews')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byKey(const Key('watched-screen')), findsOneWidget);
 
-      expect(find.byKey(const Key('reviews-screen')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('nav-tab-stats')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('stats-card-reviews')),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('stats-screen')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pump();
       expect(
         find.byKey(const Key('cinema-ticket-seed-review-frieren')),
         findsOneWidget,
@@ -96,6 +110,10 @@ void main() {
       expect(toggled!.ticketStyle, TicketStyle.dark.dbValue);
 
       // Open composer to print a new ticket -> verifies auto summary & shutter note insertion
+      await tester.ensureVisible(
+        find.byKey(const Key('reviews-new-ticket-btn')),
+      );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('reviews-new-ticket-btn')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
@@ -103,7 +121,7 @@ void main() {
       expect(find.byKey(const Key('ticket-composer-dialog')), findsOneWidget);
       expect(find.byKey(const Key('ticket-auto-summary-box')), findsOneWidget);
       // Seeded session for bgm_frieren is 2893s = 48m 13s
-      expect(find.textContaining('48m 13s'), findsOneWidget);
+      expect(find.textContaining('48m 13s'), findsWidgets);
 
       // Tap shutter note to insert timestamp quote into review text
       await tester.ensureVisible(
@@ -132,6 +150,10 @@ void main() {
       expect(created.watchedSummary, contains('48m 13s'));
 
       // Tap existing ticket to edit & soft-delete
+      await tester.ensureVisible(
+        find.byKey(const Key('cinema-ticket-seed-review-season')),
+      );
+      await tester.pump();
       await tester.tap(
         find.byKey(const Key('cinema-ticket-seed-review-season')),
       );
@@ -169,11 +191,22 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    await tester.tap(find.byKey(const Key('rail-tab-reviews')));
+    await tester.tap(find.byKey(const Key('rail-tab-stats')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('stats-card-reviews')),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('stats-screen')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pump();
 
-    expect(find.byKey(const Key('reviews-ipad-two-col')), findsOneWidget);
+    expect(find.byKey(const Key('stats-card-reviews')), findsOneWidget);
     expect(
       find.byKey(const Key('cinema-ticket-seed-review-frieren')),
       findsOneWidget,

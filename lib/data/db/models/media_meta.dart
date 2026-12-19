@@ -13,6 +13,10 @@ class MediaMeta {
     this.epLabel,
     this.progressPct,
     this.playbillTag,
+    this.overview = '',
+    this.tags = const <String>[],
+    this.externalUrl = '',
+    this.rating,
   });
 
   final String year;
@@ -22,6 +26,40 @@ class MediaMeta {
   final String? epLabel;
   final int? progressPct;
   final String? playbillTag;
+
+  /// 豆瓣 / B 站等外部详情页地址，以及用户手动补全的简介、标签
+  final String overview;
+  final List<String> tags;
+  final String externalUrl;
+  final double? rating;
+
+  MediaMeta copyWith({
+    String? year,
+    String? emblemId,
+    String? posterKey,
+    Color? tintColor,
+    String? epLabel,
+    int? progressPct,
+    String? playbillTag,
+    String? overview,
+    List<String>? tags,
+    String? externalUrl,
+    double? rating,
+  }) {
+    return MediaMeta(
+      year: year ?? this.year,
+      emblemId: emblemId ?? this.emblemId,
+      posterKey: posterKey ?? this.posterKey,
+      tintColor: tintColor ?? this.tintColor,
+      epLabel: epLabel ?? this.epLabel,
+      progressPct: progressPct ?? this.progressPct,
+      playbillTag: playbillTag ?? this.playbillTag,
+      overview: overview ?? this.overview,
+      tags: tags ?? this.tags,
+      externalUrl: externalUrl ?? this.externalUrl,
+      rating: rating ?? this.rating,
+    );
+  }
 
   static MediaMeta parse(String? rawJson) {
     if (rawJson == null || rawJson.trim().isEmpty) {
@@ -48,6 +86,11 @@ class MediaMeta {
         epLabel: decoded['epLabel'] as String?,
         progressPct: (decoded['progressPct'] as num?)?.toInt(),
         playbillTag: decoded['playbillTag'] as String?,
+        overview: (decoded['overview'] as String?) ?? '',
+        tags: (decoded['tags'] as List?)?.map((e) => e.toString()).toList() ??
+            const <String>[],
+        externalUrl: (decoded['externalUrl'] as String?) ?? '',
+        rating: (decoded['rating'] as num?)?.toDouble(),
       );
     } catch (_) {
       return const MediaMeta();
@@ -63,6 +106,10 @@ class MediaMeta {
       if (epLabel != null) 'epLabel': epLabel,
       if (progressPct != null) 'progressPct': progressPct,
       if (playbillTag != null) 'playbillTag': playbillTag,
+      if (overview.isNotEmpty) 'overview': overview,
+      if (tags.isNotEmpty) 'tags': tags,
+      if (externalUrl.isNotEmpty) 'externalUrl': externalUrl,
+      if (rating != null) 'rating': rating,
     });
   }
 

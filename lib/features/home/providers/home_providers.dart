@@ -34,7 +34,7 @@ enum ReelTab {
   home('首页'),
   library('影库'),
   stats('统计'),
-  reviews('影评'),
+  reviews('看过'),
   settings('设置');
 
   const ReelTab(this.tooltip);

@@ -83,6 +83,20 @@ class MediaDao extends DatabaseAccessor<AppDatabase> with _$MediaDaoMixin {
         .get();
   }
 
+  /// 删除作品并清理其场次、影评与快门笔记
+  Future<void> deleteCascade(String mediaId) async {
+    await transaction(() async {
+      await (delete(db.watchSessions)
+            ..where((t) => t.mediaId.equals(mediaId)))
+          .go();
+      await (delete(db.reviews)..where((t) => t.mediaId.equals(mediaId))).go();
+      await (delete(db.timestampNotes)
+            ..where((t) => t.mediaId.equals(mediaId)))
+          .go();
+      await (delete(mediaItems)..where((t) => t.id.equals(mediaId))).go();
+    });
+  }
+
   /// 本地直接插入或覆盖更新
   Future<void> upsertMedia(MediaItemsCompanion entry) {
     return into(mediaItems).insertOnConflictUpdate(entry);

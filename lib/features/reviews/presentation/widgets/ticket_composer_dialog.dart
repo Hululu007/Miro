@@ -26,15 +26,18 @@ class TicketComposerDialog extends ConsumerStatefulWidget {
     super.key,
     required this.mediaChoices,
     this.existingReview,
+    this.initialMediaId,
   });
 
   final List<MediaItem> mediaChoices;
   final Review? existingReview;
+  final String? initialMediaId;
 
   static Future<bool?> show({
     required BuildContext context,
     required List<MediaItem> mediaChoices,
     Review? existingReview,
+    String? initialMediaId,
   }) {
     return showDialog<bool>(
       context: context,
@@ -42,6 +45,7 @@ class TicketComposerDialog extends ConsumerStatefulWidget {
       builder: (_) => TicketComposerDialog(
         mediaChoices: mediaChoices,
         existingReview: existingReview,
+        initialMediaId: initialMediaId,
       ),
     );
   }
@@ -62,7 +66,8 @@ class _TicketComposerDialogState extends ConsumerState<TicketComposerDialog> {
   void initState() {
     super.initState();
     final existing = widget.existingReview;
-    _selectedMediaId = existing?.mediaId ??
+    final preferredId = existing?.mediaId ?? widget.initialMediaId;
+    _selectedMediaId = preferredId ??
         (widget.mediaChoices.isNotEmpty ? widget.mediaChoices.first.id : '');
     _rating = existing?.rating ?? 5.0;
     _ticketStyle = existing != null

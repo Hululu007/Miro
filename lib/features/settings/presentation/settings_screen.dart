@@ -14,7 +14,10 @@ import '../../../core/widgets/reel_star.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/db_enums.dart';
+import '../../../data/db/seed/builtin_source_seeder.dart';
+import '../../library/services/metadata_preferences.dart';
 import '../../library/providers/library_providers.dart';
+import '../../library/presentation/bilibili_shell_screen.dart';
 import '../../sources/services/source_aggregator_service.dart';
 import '../../sync/models/cloud_sync_config.dart';
 import '../../sync/providers/sync_providers.dart';
@@ -181,6 +184,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       previewEmblem,
     );
     final cloudSyncCard = _buildCloudSyncAndExportCard(palette, syncState);
+    final metadataCard = _buildMetadataCard(palette);
     final sourcesCard = _buildSourcesCard(palette, sources);
 
     return SafeArea(
@@ -252,6 +256,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     children: <Widget>[
                       emblemsCard,
                       const SizedBox(height: 14),
+                      metadataCard,
+                      const SizedBox(height: 14),
                       sourcesCard,
                     ],
                   ),
@@ -265,8 +271,134 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 14),
             cloudSyncCard,
             const SizedBox(height: 14),
+            metadataCard,
+            const SizedBox(height: 14),
             sourcesCard,
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetadataCard(ReelPalette palette) {
+    final order = ref.watch(metadataSourceOrderProvider);
+    final controller = ref.read(metadataSourceOrderProvider.notifier);
+    return _SettingsBlock(
+      title: 'METADATA · 影视资料识别优先级',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            '点开封面先看详情页；按下面的顺序找豆瓣 / B站 / Bangumi / TMDB，前一个没结果才接着搜下一个。短评也从对应站点取。',
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.6,
+              color: palette.textMuted,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...order.asMap().entries.map((entry) {
+            final site = entry.value;
+            return Container(
+              key: Key('metadata-priority-row-${site.name}'),
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: palette.surfaceAlt,
+                border: Border.all(color: palette.line),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Text(
+                    site == order.first ? '首选' : '递补',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: site == order.first
+                          ? palette.accent
+                          : palette.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      site.label,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: palette.text,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    key: Key('metadata-priority-up-${site.name}'),
+                    onTap: entry.key == 0
+                        ? null
+                        : () => controller.moveUp(entry.key),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        '↑',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: entry.key == 0
+                              ? palette.line
+                              : palette.accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    key: Key('metadata-priority-down-${site.name}'),
+                    onTap: entry.key == order.length - 1
+                        ? null
+                        : () => controller.moveDown(entry.key),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        '↓',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: entry.key == order.length - 1
+                              ? palette.line
+                              : palette.accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+          const SizedBox(height: 4),
+          GestureDetector(
+            key: const Key('settings-seed-builtin-sources-btn'),
+            onTap: () async {
+              final added = await BuiltInSourceSeeder.forceSeed(
+                ref.read(appDatabaseProvider),
+              );
+              _showToast(
+                added == 0 ? '内置源都已在列表里了' : '已补回 $added 个内置影视源',
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border.all(color: palette.bronze),
+              ),
+              child: Text(
+                '补回内置影视源（GitHub 仍在更新的 Kazumi 规则 + MacCMS 接口）',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: palette.bronze,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -864,6 +996,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: GestureDetector(
+              key: const Key('settings-open-bilibili'),
+              onTap: () => BilibiliShellScreen.open(context),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+                decoration: BoxDecoration(
+                  color: palette.surfaceAlt,
+                  border: Border.all(color: palette.accent),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        '内置 B 站：登录自己账号看片 / 弹幕，右上角一键收进影库',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: palette.text,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, size: 16, color: palette.accent),
+                  ],
+                ),
+              ),
+            ),
+          ),
           if (sources.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),

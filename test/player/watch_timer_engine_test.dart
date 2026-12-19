@@ -189,15 +189,15 @@ void main() {
       expect(bgSlice.wallDurationSec, 25);
       expect(engine.state.activeSessionId, 'bg-uuid-2');
 
-      // Continue watching for 5s under the new session ID
-      for (var i = 0; i < 5; i++) {
+      // Continue watching for 12s under the new session ID (min record = 10s)
+      for (var i = 0; i < 12; i++) {
         now = now.add(const Duration(seconds: 1));
         engine.onTick();
       }
       final tail = engine.finishAndSettle();
       expect(tail, isNotNull);
       expect(tail!.sessionId, 'bg-uuid-2');
-      expect(tail.wallDurationSec, 5);
+      expect(tail.wallDurationSec, 12);
     });
 
     test('anti-sleep detection triggers after continuous unattended playback and resets on touch', () async {

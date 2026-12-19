@@ -6,6 +6,7 @@ import '../../../data/db/models/db_enums.dart';
 import '../../sources/models/source_models.dart';
 import '../../sync/providers/sync_providers.dart';
 import '../services/metadata_models.dart';
+import '../services/metadata_preferences.dart';
 
 /// 影库筛选分区状态（全部 / 日漫 / 美漫 / 国产剧 / 电影）
 final libraryCategoryProvider =
@@ -147,9 +148,10 @@ class LibraryOnlineSearchController extends Notifier<LibraryOnlineSearchState> {
       final metaService = ref.read(metadataServiceProvider);
       final sourceAggregator = ref.read(sourceAggregatorProvider);
       final category = ref.read(libraryCategoryProvider);
+      final order = ref.read(metadataSourceOrderProvider);
 
       final results = await Future.wait<Object>(<Future<Object>>[
-        metaService.search(q, categoryFilter: category),
+        metaService.searchOrdered(q, order: order, categoryFilter: category),
         sourceAggregator.searchAllEnabled(q),
       ]);
 
@@ -206,3 +208,9 @@ const List<String> libraryFilterCategories = <String>[
   MediaCategories.dramaCn,
   MediaCategories.movie,
 ];
+
+/// 在线「发现好片」：豆瓣一周口碑 + Bangumi 高分，每次打开现拉
+final libraryDiscoverProvider =
+    FutureProvider.autoDispose<List<MetadataCandidate>>((ref) async {
+      return ref.watch(metadataServiceProvider).discoverFilms();
+    });
