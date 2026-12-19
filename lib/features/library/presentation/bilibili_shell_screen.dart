@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,8 +10,11 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../../core/theme/reel_palette.dart';
 import '../../../data/db/models/db_enums.dart';
 import '../../../data/db/app_database.dart';
+import '../../../data/db/daos/media_dao.dart';
+import '../../../data/db/daos/session_dao.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/media_meta.dart';
+import '../../player/engine/watch_timer_engine.dart';
 import '../../library/presentation/media_detail_screen.dart';
 import '../../library/services/metadata_models.dart';
 import '../../sync/providers/sync_providers.dart';
@@ -25,13 +30,22 @@ class BilibiliShellScreen extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<BilibiliShellScreen> createState() => _BilibiliShellScreenState();
+  ConsumerState<BilibiliShellScreen> createState() =>
+      _BilibiliShellScreenState();
 }
 
-class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen> {
+class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen>
+    with WidgetsBindingObserver {
   WebViewController? _controller;
   bool _loading = true;
   bool _saving = false;
+
+  WatchTimerEngine? _timer;
+  Timer? _pollTimer;
+  String? _trackedBvid;
+  bool _pollBusy = false;
+  late final MediaDao _mediaDao;
+  late final SessionDao _sessionDao;
 
   bool get _supportsNativeWebView {
     if (kIsWeb) return false;
@@ -43,6 +57,9 @@ class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _mediaDao = ref.read(mediaDaoProvider);
+    _sessionDao = ref.read(sessionDaoProvider);
     if (!_supportsNativeWebView) return;
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -57,6 +74,123 @@ class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen> {
         ),
       )
       ..loadRequest(Uri.parse('https://www.bilibili.com/'));
+    // ponytail: 1s 轮询页面里的 video 标签，复用主播放器的计时引擎（不足 10s 自动丢弃）
+    _pollTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      unawaited(_pollPlayback());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _timer?.updatePlaybackState(playing: false, buffering: false);
+    }
+  }
+
+  Future<void> _pollPlayback() async {
+    if (_pollBusy || _timer == null && _controller == null) return;
+    _pollBusy = true;
+    try {
+      const script =
+          "(() => { const v = document.querySelector('video'); "
+          "return (v && !v.paused && !v.ended && v.readyState > 2) ? 'playing' : 'paused'; })()";
+      final state = await _jsString(script);
+      final playing = state == 'playing';
+      if (!playing) {
+        _timer?.updatePlaybackState(playing: false, buffering: false);
+        _timer?.onTick();
+        return;
+      }
+      final href = await _jsString('location.href') ?? '';
+      final bvid = RegExp(r'(BV[0-9A-Za-z]{10})').firstMatch(href)?.group(1);
+      if (bvid == null) {
+        _timer?.updatePlaybackState(playing: false, buffering: false);
+        _timer?.onTick();
+        return;
+      }
+      if (bvid != _trackedBvid || _timer == null) {
+        await _settleTracking();
+        final rawTitle = await _jsString('document.title') ?? '';
+        final title = _cleanTitle(rawTitle, fallback: 'B站视频');
+        final mediaId = 'bili_$bvid';
+        if (await _mediaDao.getById(mediaId) == null) {
+          final now = DateTime.now().toUtc();
+          await _mediaDao.upsertMedia(
+            MediaItemsCompanion.insert(
+              id: mediaId,
+              title: title,
+              category: MediaCategories.movie,
+              status: Value(MediaStatus.watching.dbValue),
+              totalEpisodes: const Value(1),
+              currentEpisode: const Value(1),
+              metaJson: Value(
+                MediaMeta(
+                  year: now.year.toString(),
+                  externalUrl: 'https://www.bilibili.com/video/$bvid',
+                  emblemId: 'star',
+                  epLabel: '正片',
+                ).toJsonString(),
+              ),
+              updatedAt: now,
+            ),
+          );
+        }
+        final view =
+            WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
+        final width = view != null
+            ? view.physicalSize.width / view.devicePixelRatio
+            : 390.0;
+        _trackedBvid = bvid;
+        _timer = WatchTimerEngine(
+          mediaId: mediaId,
+          mediaTitle: title,
+          episodeNum: 1,
+          episodeLabel: '正片',
+          rewatchCount: 1,
+          deviceType: width >= 720
+              ? ReelDeviceType.ipad
+              : ReelDeviceType.androidPhone,
+          onSliceSettled: _persistSlice,
+        );
+      }
+      _timer!.updatePlaybackState(playing: true, buffering: false);
+      _timer!.onTick();
+    } catch (_) {
+      // WebView 正跳转或页面尚未就绪，下一秒再试
+    } finally {
+      _pollBusy = false;
+    }
+  }
+
+  String _cleanTitle(String rawTitle, {required String fallback}) {
+    final title = rawTitle
+        .replaceAll(RegExp(r'[_\-]\s*哔哩哔哩.*$'), '')
+        .replaceAll(RegExp(r'哔哩哔哩.*$'), '')
+        .trim();
+    return title.isEmpty ? fallback : title;
+  }
+
+  Future<void> _persistSlice(WatchSessionSlice slice) async {
+    try {
+      await _sessionDao.appendSession(slice.toCompanion());
+    } catch (_) {}
+  }
+
+  Future<void> _settleTracking() async {
+    final timer = _timer;
+    _timer = null;
+    _trackedBvid = null;
+    if (timer == null) return;
+    final slice = timer.finishAndSettle();
+    if (slice != null) await _persistSlice(slice);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
+    unawaited(_settleTracking());
+    super.dispose();
   }
 
   Future<String?> _jsString(String script) async {
@@ -80,16 +214,13 @@ class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen> {
     try {
       final rawTitle = await _jsString('document.title') ?? '';
       final url = await _jsString('location.href') ?? '';
-      var title = rawTitle
-          .replaceAll(RegExp(r'[_\-]\s*哔哩哔哩.*$'), '')
-          .replaceAll(RegExp(r'哔哩哔哩.*$'), '')
-          .trim();
-      if (title.isEmpty) title = 'B站视频';
+      final title = _cleanTitle(rawTitle, fallback: 'B站视频');
       if (url.isEmpty) {
         _toast('没拿到当前页面地址，先等页面加载完再试');
         return;
       }
-      final bvMatch = RegExp(r'(BV[0-9A-Za-z]{10})').firstMatch(url) ??
+      final bvMatch =
+          RegExp(r'(BV[0-9A-Za-z]{10})').firstMatch(url) ??
           RegExp(r'(BV[0-9A-Za-z]{10})').firstMatch(title);
       final bvid = bvMatch?.group(1);
       final service = ref.read(metadataServiceProvider);
@@ -231,8 +362,7 @@ class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen> {
           : Stack(
               children: <Widget>[
                 WebViewWidget(controller: _controller!),
-                if (_loading)
-                  const LinearProgressIndicator(minHeight: 2),
+                if (_loading) const LinearProgressIndicator(minHeight: 2),
               ],
             ),
     );
