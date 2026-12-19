@@ -151,7 +151,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     // Switch to Library tab (2nd icon)
-    await tester.tap(find.byKey(const Key('nav-tab-library')));
+    await tester.tap(find.byKey(const Key('nav-tab-home')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
