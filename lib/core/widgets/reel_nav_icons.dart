@@ -22,6 +22,13 @@ class ReelNavIconAssets {
             '</g>'
             '<path d="M14 8.5 L15.4 12.6 L19.5 14 L15.4 15.4 L14 19.5 L12.6 15.4 L8.5 14 L12.6 12.6 Z" fill="$c"/>'
             '</svg>',
+      ReelTab.library =>
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" fill="none">'
+            '<rect x="4" y="4" width="8.5" height="9" stroke="$c" stroke-width="1.6"/>'
+            '<rect x="15.5" y="4" width="8.5" height="9" fill="$c"/>'
+            '<rect x="4" y="16" width="8.5" height="8" fill="$c" fill-opacity="0.35" stroke="$c" stroke-width="1.6"/>'
+            '<rect x="15.5" y="16" width="8.5" height="8" stroke="$c" stroke-width="1.6"/>'
+            '</svg>',
       ReelTab.stats =>
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" fill="none">'
             '<circle cx="14" cy="14" r="9.5" stroke="$c" stroke-width="1.5" stroke-dasharray="3 2"/>'

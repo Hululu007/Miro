@@ -36,7 +36,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('Phone layout shows 4-icon nav and catalogue as home', (
+  testWidgets('Phone layout shows 5-icon nav with home then library', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -60,7 +60,11 @@ void main() {
     expect(find.byKey(const Key('phone-bottom-nav')), findsOneWidget);
     expect(find.byKey(const Key('ipad-nav-rail')), findsNothing);
 
-    // 首页就是馆藏（内含片库全站目录）
+    // 首页是个人放映台（最近观看/待看），第二个入口才是馆藏
+    expect(find.byKey(const Key('nav-tab-library')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav-tab-library')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('馆藏剧目'), findsOneWidget);
     expect(find.byKey(const Key('library-mode-bilibili')), findsOneWidget);
 
@@ -107,7 +111,10 @@ void main() {
     expect(find.text('映'), findsOneWidget);
     expect(find.text('VPS·SYNC'), findsOneWidget);
 
-    // 首页就是馆藏 on iPad too
+    // 第二个入口是馆藏 on iPad too
+    await tester.tap(find.byKey(const Key('rail-tab-library')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('馆藏剧目'), findsOneWidget);
 
     await unmountAndFlushDriftTimers(tester);
