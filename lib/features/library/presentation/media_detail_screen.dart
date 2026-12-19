@@ -132,11 +132,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
     final order = ref.read(metadataSourceOrderProvider);
     final service = ref.read(metadataServiceProvider);
     try {
-      final hits = await service.searchOrdered(
-        query,
-        order: order,
-        limit: 8,
-      );
+      final hits = await service.searchOrdered(query, order: order, limit: 8);
       if (!mounted) return;
       setState(() {
         _metaHits = hits;
@@ -164,38 +160,44 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
     } catch (_) {
       // 详情补全失败时退回到检索结果本身
     }
-    final item = await ref.read(mediaDaoProvider).getById(widget.mediaId);
-    if (item == null || !mounted) return;
-    final meta = MediaMeta.parse(item.metaJson).copyWith(
-      year: resolved.year,
-      overview: resolved.overview,
-      externalUrl: resolved.externalUrl,
-      rating: resolved.rating,
-    );
-    await ref.read(mediaDaoProvider).upsertMedia(
-      MediaItemsCompanion(
-        id: Value(item.id),
-        title: Value(resolved.title),
-        posterUrl: Value(resolved.posterUrl ?? item.posterUrl),
-        totalEpisodes: resolved.totalEpisodes > 0
-            ? Value(resolved.totalEpisodes)
-            : const Value.absent(),
-        metaJson: Value(meta.toJsonString()),
-        updatedAt: Value(DateTime.now().toUtc()),
-      ),
-    );
-    unawaited(
-      ref
-          .read(cloudSyncControllerProvider.notifier)
-          .markDirtyAndSilentPush('meta_apply_${item.id}'),
-    );
-    if (!mounted) return;
-    setState(() {
-      _metaHits = const <MetadataCandidate>[];
-      _activeCandidate = resolved;
-    });
-    _toast('已用${resolved.provider.badge}资料补全《${resolved.title}》');
-    unawaited(_loadComments(resolved));
+    try {
+      final item = await ref.read(mediaDaoProvider).getById(widget.mediaId);
+      if (item == null || !mounted) return;
+      final meta = MediaMeta.parse(item.metaJson).copyWith(
+        year: resolved.year,
+        overview: resolved.overview,
+        externalUrl: resolved.externalUrl,
+        rating: resolved.rating,
+      );
+      // 整行写回，避免只带部分字段的 companion 在 insertOnConflictUpdate 时丢必填列
+      final companion = item.toCompanion(false).copyWith(
+            title: Value(resolved.title),
+            posterUrl: Value(resolved.posterUrl ?? item.posterUrl),
+            totalEpisodes: Value(
+              resolved.totalEpisodes > 0
+                  ? resolved.totalEpisodes
+                  : item.totalEpisodes,
+            ),
+            metaJson: Value(meta.toJsonString()),
+            updatedAt: Value(DateTime.now().toUtc()),
+          );
+      await ref.read(mediaDaoProvider).upsertMedia(companion);
+      unawaited(
+        ref
+            .read(cloudSyncControllerProvider.notifier)
+            .markDirtyAndSilentPush('meta_apply_${item.id}'),
+      );
+      if (!mounted) return;
+      setState(() {
+        _metaHits = const <MetadataCandidate>[];
+        _activeCandidate = resolved;
+      });
+      _toast('已用${resolved.provider.badge}资料补全《${resolved.title}》');
+      unawaited(_loadComments(resolved));
+    } catch (err) {
+      if (!mounted) return;
+      setState(() => _hint = '采用失败：$err');
+    }
   }
 
   Future<void> _loadComments(MetadataCandidate candidate) async {
@@ -226,11 +228,9 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
     }
     // 普通作品：按设置顺序找到匹配条目再拉短评
     final order = ref.read(metadataSourceOrderProvider);
-    final hits = await ref.read(metadataServiceProvider).searchOrdered(
-          item.title,
-          order: order,
-          limit: 3,
-        );
+    final hits = await ref
+        .read(metadataServiceProvider)
+        .searchOrdered(item.title, order: order, limit: 3);
     if (!mounted) return;
     if (hits.isEmpty) {
       _toast('没有找到可看短评的豆瓣 / B站条目');
@@ -351,9 +351,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
                   ),
                   TextField(
                     controller: urlCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '豆瓣 / B站 链接',
-                    ),
+                    decoration: const InputDecoration(labelText: '豆瓣 / B站 链接'),
                   ),
                 ],
               ),
@@ -386,20 +384,24 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
       tags: nextTags,
       externalUrl: urlCtrl.text.trim(),
     );
-    await ref.read(mediaDaoProvider).upsertMedia(
-      MediaItemsCompanion(
-        id: Value(item.id),
-        title: Value(titleCtrl.text.trim().isEmpty
-            ? item.title
-            : titleCtrl.text.trim()),
-        category: Value(category),
-        posterUrl: Value(
-          posterCtrl.text.trim().isEmpty ? null : posterCtrl.text.trim(),
-        ),
-        metaJson: Value(nextMeta.toJsonString()),
-        updatedAt: Value(DateTime.now().toUtc()),
-      ),
-    );
+    await ref
+        .read(mediaDaoProvider)
+        .upsertMedia(
+          MediaItemsCompanion(
+            id: Value(item.id),
+            title: Value(
+              titleCtrl.text.trim().isEmpty
+                  ? item.title
+                  : titleCtrl.text.trim(),
+            ),
+            category: Value(category),
+            posterUrl: Value(
+              posterCtrl.text.trim().isEmpty ? null : posterCtrl.text.trim(),
+            ),
+            metaJson: Value(nextMeta.toJsonString()),
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
     if (mounted) _toast('作品资料已保存');
     titleCtrl.dispose();
     yearCtrl.dispose();
@@ -457,9 +459,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
         .read(reviewDaoProvider)
         .watchActiveReviews()
         .first;
-    final review = existing
-        .where((r) => r.mediaId == item.id)
-        .firstOrNull;
+    final review = existing.where((r) => r.mediaId == item.id).firstOrNull;
     if (!mounted) return;
     await TicketComposerDialog.show(
       context: context,
@@ -1036,44 +1036,46 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
             style: TextStyle(fontSize: 11.5, color: palette.textMuted),
           ),
           const SizedBox(height: 6),
-          ..._sourceHits.take(12).map(
-            (hit) => GestureDetector(
-              key: Key('media-source-hit-${hit.sourceId}-${hit.title}'),
-              onTap: () => _playSourceHit(item, hit),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: palette.surfaceAlt,
-                  border: Border.all(color: palette.line),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        hit.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: palette.text),
-                      ),
+          ..._sourceHits
+              .take(12)
+              .map(
+                (hit) => GestureDetector(
+                  key: Key('media-source-hit-${hit.sourceId}-${hit.title}'),
+                  onTap: () => _playSourceHit(item, hit),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 8,
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${hit.sourceName} · ${hit.episodeLabel}',
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 9.5,
-                        color: palette.textMuted,
-                      ),
+                    decoration: BoxDecoration(
+                      color: palette.surfaceAlt,
+                      border: Border.all(color: palette.line),
                     ),
-                  ],
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            hit.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: palette.text),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${hit.sourceName} · ${hit.episodeLabel}',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 9.5,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
         ],
       ],
     );

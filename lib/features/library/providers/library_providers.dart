@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+
 import '../../../data/db/app_database.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/db_enums.dart';
+
 import '../../sources/models/source_models.dart';
 import '../../sync/providers/sync_providers.dart';
+import '../services/library_catalog_service.dart';
 import '../services/metadata_models.dart';
 import '../services/metadata_preferences.dart';
 
@@ -41,6 +44,29 @@ class LibraryQueryNotifier extends Notifier<String> {
   }
 }
 
+/// 影库页签：馆藏剧目 / 内置 B 站
+final libraryModeProvider = NotifierProvider<LibraryModeNotifier, String>(
+  LibraryModeNotifier.new,
+);
+
+class LibraryModeNotifier extends Notifier<String> {
+  @override
+  String build() => 'library';
+
+  void select(String mode) {
+    if (state != mode) state = mode;
+  }
+}
+
+/// 每次打开 App 触发一次目录更新（provider 非 autoDispose，同一次启动不重复拉）
+final libraryCatalogRefreshProvider = FutureProvider<int>((ref) async {
+  final service = LibraryCatalogService(
+    metadataService: ref.watch(metadataServiceProvider),
+    mediaDao: ref.watch(mediaDaoProvider),
+  );
+  return service.refreshCatalog();
+});
+
 /// 全部馆藏剧目实时流（供追更日历、手动补录下拉与猜你喜欢使用）
 final allLibraryMediaProvider = StreamProvider<List<MediaItem>>((ref) {
   return ref.watch(mediaDaoProvider).watchAll();
@@ -50,10 +76,9 @@ final allLibraryMediaProvider = StreamProvider<List<MediaItem>>((ref) {
 final filteredLibraryMediaProvider = StreamProvider<List<MediaItem>>((ref) {
   final category = ref.watch(libraryCategoryProvider);
   final query = ref.watch(libraryQueryProvider);
-  return ref.watch(mediaDaoProvider).watchLibrary(
-        category: category,
-        query: query,
-      );
+  return ref
+      .watch(mediaDaoProvider)
+      .watchLibrary(category: category, query: query);
 });
 
 /// 本周追更日历（筛选带 airWeekday 的剧目，按周一..周日排序）
@@ -74,39 +99,41 @@ final videoSourcesStreamProvider = StreamProvider<List<VideoSource>>((ref) {
 });
 
 /// 猜你喜欢推荐（结合本地 SQLite 高时长/高分数据计算，遵循无 watch().first 原则）
-final libraryRecommendationProvider =
-    FutureProvider<LibraryRecommendation?>((ref) async {
-      final db = ref.watch(appDatabaseProvider);
-      // 监听库变化以便增删剧目后自动刷新
-      final library = ref.watch(allLibraryMediaProvider).value ??
-          await db.select(db.mediaItems).get();
-      if (library.isEmpty) return null;
+final libraryRecommendationProvider = FutureProvider<LibraryRecommendation?>((
+  ref,
+) async {
+  final db = ref.watch(appDatabaseProvider);
+  // 监听库变化以便增删剧目后自动刷新
+  final library =
+      ref.watch(allLibraryMediaProvider).value ??
+      await db.select(db.mediaItems).get();
+  if (library.isEmpty) return null;
 
-      final sessions = await db.sessionDao.getInRange();
-      final reviews = await db.reviewDao.getActiveReviews();
+  final sessions = await db.sessionDao.getInRange();
+  final reviews = await db.reviewDao.getActiveReviews();
 
-      final durationByMedia = <String, int>{};
-      for (final s in sessions) {
-        durationByMedia[s.mediaId] =
-            (durationByMedia[s.mediaId] ?? 0) + s.wallDurationSec;
-      }
+  final durationByMedia = <String, int>{};
+  for (final s in sessions) {
+    durationByMedia[s.mediaId] =
+        (durationByMedia[s.mediaId] ?? 0) + s.wallDurationSec;
+  }
 
-      final ratingByMedia = <String, double>{};
-      for (final r in reviews) {
-        final prev = ratingByMedia[r.mediaId];
-        if (prev == null || r.rating > prev) {
-          ratingByMedia[r.mediaId] = r.rating;
-        }
-      }
+  final ratingByMedia = <String, double>{};
+  for (final r in reviews) {
+    final prev = ratingByMedia[r.mediaId];
+    if (prev == null || r.rating > prev) {
+      ratingByMedia[r.mediaId] = r.rating;
+    }
+  }
 
-      final metaService = ref.watch(metadataServiceProvider);
-      return metaService.computeRecommendation(
-        library: library,
-        durationByMediaId: durationByMedia,
-        ratingByMediaId: ratingByMedia,
-        allowRemote: false,
-      );
-    });
+  final metaService = ref.watch(metadataServiceProvider);
+  return metaService.computeRecommendation(
+    library: library,
+    durationByMediaId: durationByMedia,
+    ratingByMediaId: ratingByMedia,
+    allowRemote: false,
+  );
+});
 
 /// 在线元数据 + 开源影视源双轨搜索状态
 class LibraryOnlineSearchState {

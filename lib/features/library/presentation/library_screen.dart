@@ -120,9 +120,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             .fetchBilibiliDetail(candidate);
       }
     } catch (_) {}
-    await ref.read(mediaDaoProvider).upsertMedia(
-          resolved.toMediaCompanion(status: MediaStatus.wishlist),
-        );
+    await ref
+        .read(mediaDaoProvider)
+        .upsertMedia(resolved.toMediaCompanion(status: MediaStatus.wishlist));
     unawaited(
       ref
           .read(cloudSyncControllerProvider.notifier)
@@ -161,7 +161,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   ) async {
     final cleanTitle = hit.title
         .replaceAll(RegExp(r'[\[【(（].*?[\]】)）]'), '')
-        .replaceAll(RegExp(r'(第\s*\d+\s*[集话期]|EP?\.?\s*\d+).*$', caseSensitive: false), '')
+        .replaceAll(
+          RegExp(r'(第\s*\d+\s*[集话期]|EP?\.?\s*\d+).*$', caseSensitive: false),
+          '',
+        )
         .trim();
     final matched = allMedia.where((m) {
       if (m.title == hit.title || m.title == cleanTitle) return true;
@@ -178,25 +181,27 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       final now = DateTime.now().toUtc();
       final slug = cleanTitle.isEmpty ? hit.title : cleanTitle;
       final id = 'src_${hit.sourceId}_${Uri.encodeComponent(slug)}';
-      await ref.read(mediaDaoProvider).upsertMedia(
-        MediaItemsCompanion.insert(
-          id: id,
-          title: hit.title,
-          category: MediaCategories.animeJp,
-          status: Value(MediaStatus.watching.dbValue),
-          totalEpisodes: const Value(1),
-          currentEpisode: const Value(1),
-          currentEpTitle: Value(hit.episodeLabel),
-          metaJson: Value(
-            MediaMeta(
-              year: now.year.toString(),
-              emblemId: ReelEmblems.forSeed(hit.title).id,
-              epLabel: hit.episodeLabel,
-            ).toJsonString(),
-          ),
-          updatedAt: now,
-        ),
-      );
+      await ref
+          .read(mediaDaoProvider)
+          .upsertMedia(
+            MediaItemsCompanion.insert(
+              id: id,
+              title: hit.title,
+              category: MediaCategories.animeJp,
+              status: Value(MediaStatus.watching.dbValue),
+              totalEpisodes: const Value(1),
+              currentEpisode: const Value(1),
+              currentEpTitle: Value(hit.episodeLabel),
+              metaJson: Value(
+                MediaMeta(
+                  year: now.year.toString(),
+                  emblemId: ReelEmblems.forSeed(hit.title).id,
+                  epLabel: hit.episodeLabel,
+                ).toJsonString(),
+              ),
+              updatedAt: now,
+            ),
+          );
       target = (await ref.read(mediaDaoProvider).getById(id))!;
     }
     if (!mounted) return;
@@ -212,8 +217,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     SourceSearchResult hit,
     List<MediaItem> allMedia,
   ) async {
-    final resolvedUrl =
-        await ref.read(sourceAggregatorProvider).resolvePlayPageForHit(hit);
+    final resolvedUrl = await ref
+        .read(sourceAggregatorProvider)
+        .resolvePlayPageForHit(hit);
     if (!mounted) return;
     final capturedUrl = await WebViewSnifferScreen.open(
       context: context,
@@ -268,37 +274,40 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: MediaStatus.values.map((st) {
-                    final active = MediaStatus.fromDb(item.status) == st;
-                    return GestureDetector(
-                      onTap: () => Navigator.of(ctx).pop('status:${st.dbValue}'),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active ? palette.accent : palette.bg,
-                          border: Border.all(
-                            color: active
-                                ? palette.accent
-                                : palette.borderStrong,
+                  children: MediaStatus.values
+                      .map((st) {
+                        final active = MediaStatus.fromDb(item.status) == st;
+                        return GestureDetector(
+                          onTap: () =>
+                              Navigator.of(ctx).pop('status:${st.dbValue}'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active ? palette.accent : palette.bg,
+                              border: Border.all(
+                                color: active
+                                    ? palette.accent
+                                    : palette.borderStrong,
+                              ),
+                            ),
+                            child: Text(
+                              st.label,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: active
+                                    ? const Color(0xFFEAE5DA)
+                                    : palette.text,
+                              ),
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          st.label,
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: active
-                                ? const Color(0xFFEAE5DA)
-                                : palette.text,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(growable: false),
+                        );
+                      })
+                      .toList(growable: false),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -355,7 +364,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (action == null || !mounted) return;
     if (action.startsWith('status:')) {
       final statusVal = MediaStatus.fromDb(action.substring('status:'.length));
-      await ref.read(mediaDaoProvider).updatePlaybackProgress(
+      await ref
+          .read(mediaDaoProvider)
+          .updatePlaybackProgress(
             mediaId: item.id,
             currentEpisode: item.currentEpisode,
             lastPositionSec: item.lastPositionSec,
@@ -378,7 +389,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     } else if (action == 'open_sniffer') {
       final url = await WebViewSnifferScreen.open(
         context: context,
-        initialUrl: 'https://www.google.com/search?q=${Uri.encodeQueryComponent(item.title)}',
+        initialUrl:
+            'https://www.google.com/search?q=${Uri.encodeQueryComponent(item.title)}',
         title: item.title,
       );
       if (url != null && mounted) {
@@ -414,10 +426,65 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final activeSourceCount = sources.where((s) => s.enabled).length;
     final recommendation = ref.watch(libraryRecommendationProvider).value;
     final onlineState = ref.watch(libraryOnlineSearchProvider);
+    final mode = ref.watch(libraryModeProvider);
+    // 首次进入 / 每次打开自动更新馆藏目录（6 小时内不重复拉取）
+    ref.watch(libraryCatalogRefreshProvider);
 
     final isWide = MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
     final gridColumns = isWide ? 4 : 2;
     final existingIds = allMedia.map((m) => m.id).toSet();
+
+    if (mode == 'bilibili') {
+      return SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      '馆藏 · 内置 B 站',
+                      style: TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: palette.text,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    key: const Key('library-mode-library'),
+                    onTap: () => ref
+                        .read(libraryModeProvider.notifier)
+                        .select('library'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: palette.borderStrong),
+                      ),
+                      child: Text(
+                        '← 回影库',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 10.5,
+                          color: palette.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Expanded(child: BilibiliShellScreen(embedded: true)),
+          ],
+        ),
+      );
+    }
 
     return SafeArea(
       bottom: false,
@@ -462,6 +529,31 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    GestureDetector(
+                      key: const Key('library-mode-bilibili'),
+                      onTap: () => ref
+                          .read(libraryModeProvider.notifier)
+                          .select('bilibili'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: palette.accent),
+                        ),
+                        child: Text(
+                          'B站 ↗',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: palette.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     ReelIndexBox(text: '✦ ${filteredMedia.length} 部'),
                   ],
                 ),
@@ -482,7 +574,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           child: Row(
                             children: <Widget>[
                               Padding(
-                                padding: const EdgeInsets.only(left: 10, right: 6),
+                                padding: const EdgeInsets.only(
+                                  left: 10,
+                                  right: 6,
+                                ),
                                 child: Text(
                                   '⌕',
                                   style: TextStyle(
@@ -627,9 +722,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   LibraryOnlineResultsPanel(
                     state: onlineState,
                     existingMediaIds: existingIds,
-                    onClose: () => ref
-                        .read(libraryOnlineSearchProvider.notifier)
-                        .clear(),
+                    onClose: () =>
+                        ref.read(libraryOnlineSearchProvider.notifier).clear(),
                     onImportMetadata: _importMetadataCandidate,
                     onPlaySourceHit: (hit) => _playSourceHit(hit, allMedia),
                     onSniffSourceHit: (hit) => _sniffSourceHit(hit, allMedia),
@@ -764,8 +858,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             style: TextStyle(
                               fontFamily: 'monospace',
                               fontSize: 11,
-                              fontWeight:
-                                  active ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: active
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                               color: active
                                   ? const Color(0xFFEAE5DA)
                                   : palette.text,
@@ -866,9 +961,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       Expanded(
                         child: GestureDetector(
                           key: const Key('library-discover-btn'),
-                          onTap: () => setState(
-                            () => _discoverOpen = !_discoverOpen,
-                          ),
+                          onTap: () =>
+                              setState(() => _discoverOpen = !_discoverOpen),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               vertical: 8,
@@ -895,7 +989,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       Expanded(
                         child: GestureDetector(
                           key: const Key('library-bilibili-btn'),
-                          onTap: () => BilibiliShellScreen.open(context),
+                          onTap: () => ref
+                              .read(libraryModeProvider.notifier)
+                              .select('bilibili'),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               vertical: 8,
@@ -993,20 +1089,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   // 2:3 海报 + 下方约 44px 片名与分区元信息
                   childAspectRatio: isWide ? 0.57 : 0.56,
                 ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final item = filteredMedia[index];
-                    return _LibraryPosterCard(
-                      item: item,
-                      globalEmblemId: appearance.globalEmblemId,
-                      applyPrintFilter: appearance.posterPrintFilter,
-                      onTap: () =>
-                          MediaDetailScreen.open(context, item.id),
-                      onLongPress: () => _showMediaQuickActions(item),
-                    );
-                  },
-                  childCount: filteredMedia.length,
-                ),
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final item = filteredMedia[index];
+                  return _LibraryPosterCard(
+                    item: item,
+                    globalEmblemId: appearance.globalEmblemId,
+                    applyPrintFilter: appearance.posterPrintFilter,
+                    onTap: () => MediaDetailScreen.open(context, item.id),
+                    onLongPress: () => _showMediaQuickActions(item),
+                  );
+                }, childCount: filteredMedia.length),
               ),
             ),
         ],

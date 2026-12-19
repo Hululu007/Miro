@@ -21,7 +21,10 @@ import '../../sync/providers/sync_providers.dart';
 
 /// 内置 B 站网页壳：可直接登录自己的账号看片 / 弹幕，并把当前视频收进影库
 class BilibiliShellScreen extends ConsumerStatefulWidget {
-  const BilibiliShellScreen({super.key});
+  const BilibiliShellScreen({super.key, this.embedded = false});
+
+  /// true 时嵌进影库页签（保留我们自己的界面壳），false 时独立整页
+  final bool embedded;
 
   static Future<void> open(BuildContext context) {
     return Navigator.of(context).push<void>(
@@ -39,6 +42,7 @@ class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen>
   WebViewController? _controller;
   bool _loading = true;
   bool _saving = false;
+  String? _loadError;
 
   WatchTimerEngine? _timer;
   Timer? _pollTimer;
@@ -63,17 +67,56 @@ class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen>
     if (!_supportsNativeWebView) return;
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      // ponytail: WebView 默认 UA 带 "; wv" 会被 B 站拦成「网页无法打开」，伪装成正常 Chrome
+      ..setUserAgent(
+        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: (request) {
+            final url = request.url;
+            if (url.startsWith('http://') || url.startsWith('https://')) {
+              return NavigationDecision.navigate;
+            }
+            // bilibili://video/BVxxxx 之类的唤起链接改写回网页
+            final bv = RegExp(r'(BV[0-9A-Za-z]{10})').firstMatch(url)?.group(1);
+            if (bv != null) {
+              unawaited(
+                _controller?.loadRequest(
+                  Uri.parse('https://www.bilibili.com/video/$bv'),
+                ),
+              );
+            }
+            return NavigationDecision.prevent;
+          },
           onPageStarted: (_) {
-            if (mounted) setState(() => _loading = true);
+            if (mounted) {
+              setState(() {
+                _loading = true;
+                _loadError = null;
+              });
+            }
           },
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
           },
+          onWebResourceError: (error) {
+            if (!mounted || !error.isForMainFrame!) return;
+            setState(() {
+              _loading = false;
+              _loadError = '网页打不开：${error.description}';
+            });
+          },
         ),
       )
-      ..loadRequest(Uri.parse('https://www.bilibili.com/'));
+      ..loadRequest(
+        Uri.parse(
+          widget.embedded
+              ? 'https://m.bilibili.com/'
+              : 'https://www.bilibili.com/',
+        ),
+      );
     // ponytail: 1s 轮询页面里的 video 标签，复用主播放器的计时引擎（不足 10s 自动丢弃）
     _pollTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(_pollPlayback());
@@ -309,9 +352,127 @@ class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen>
       );
   }
 
+  Widget _buildWebBody(ReelPalette palette) {
+    if (_controller == null) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          '当前设备不支持内置网页壳，请用手机 / iPad 打开 B 站；在支持 WebView 的设备上可直接登录账号并保存视频到影库。',
+          style: TextStyle(color: palette.textMuted, height: 1.6),
+        ),
+      );
+    }
+    return Stack(
+      children: <Widget>[
+        WebViewWidget(controller: _controller!),
+        if (_loading) const LinearProgressIndicator(minHeight: 2),
+        if (_loadError != null)
+          ColoredBox(
+            color: palette.surface,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      _loadError!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: palette.text, fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() => _loadError = null);
+                        _controller?.reload();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: palette.accent),
+                        ),
+                        child: Text(
+                          '重新加载',
+                          style: TextStyle(
+                            color: palette.accent,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _toolbarActions() => <Widget>[
+    IconButton(
+      tooltip: '后退',
+      icon: const Icon(Icons.arrow_back),
+      onPressed: () => _controller?.goBack(),
+    ),
+    IconButton(
+      tooltip: '前进',
+      icon: const Icon(Icons.arrow_forward),
+      onPressed: () => _controller?.goForward(),
+    ),
+    IconButton(
+      key: const Key('bilibili-save-page'),
+      tooltip: '把当前视频收进影库',
+      icon: _saving
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.bookmark_add_outlined),
+      onPressed: _saving ? null : _saveCurrentPage,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final palette = context.reelPalette;
+    if (widget.embedded) {
+      return Column(
+        children: <Widget>[
+          Container(
+            height: 44,
+            padding: const EdgeInsets.only(left: 14),
+            decoration: BoxDecoration(
+              color: palette.bg,
+              border: Border(bottom: BorderSide(color: palette.line)),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    'BILIBILI · 登录后看片 / 弹幕',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 10.5,
+                      color: palette.bronze,
+                    ),
+                  ),
+                ),
+                ..._toolbarActions(),
+              ],
+            ),
+          ),
+          Expanded(child: _buildWebBody(palette)),
+        ],
+      );
+    }
     return Scaffold(
       backgroundColor: palette.bg,
       appBar: AppBar(
@@ -319,52 +480,9 @@ class _BilibiliShellScreenState extends ConsumerState<BilibiliShellScreen>
         foregroundColor: palette.text,
         elevation: 0,
         title: const Text('B站'),
-        actions: <Widget>[
-          IconButton(
-            tooltip: '后退',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => _controller?.goBack(),
-          ),
-          IconButton(
-            tooltip: '前进',
-            icon: const Icon(Icons.arrow_forward),
-            onPressed: () => _controller?.goForward(),
-          ),
-          IconButton(
-            tooltip: '回到首页',
-            icon: const Icon(Icons.home_outlined),
-            onPressed: () => _controller?.loadRequest(
-              Uri.parse('https://www.bilibili.com/'),
-            ),
-          ),
-          IconButton(
-            key: const Key('bilibili-save-page'),
-            tooltip: '把当前视频收进影库',
-            icon: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.bookmark_add_outlined),
-            onPressed: _saving ? null : _saveCurrentPage,
-          ),
-        ],
+        actions: _toolbarActions(),
       ),
-      body: _controller == null
-          ? Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                '当前设备不支持内置网页壳，请用手机 / iPad 打开 B 站；在支持 WebView 的设备上可直接登录账号并保存视频到影库。',
-                style: TextStyle(color: palette.textMuted, height: 1.6),
-              ),
-            )
-          : Stack(
-              children: <Widget>[
-                WebViewWidget(controller: _controller!),
-                if (_loading) const LinearProgressIndicator(minHeight: 2),
-              ],
-            ),
+      body: _buildWebBody(palette),
     );
   }
 }

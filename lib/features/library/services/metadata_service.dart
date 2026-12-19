@@ -667,51 +667,63 @@ class MetadataService {
   }
 
   /// 影库「发现好片」：豆瓣一周口碑榜 + Bangumi 高分动画（无需 Key）
-  Future<List<MetadataCandidate>> discoverFilms({int limit = 18}) async {
+  Future<List<MetadataCandidate>> discoverFilms({int limit = 40}) async {
     final results = <MetadataCandidate>[];
-    try {
-      final response = await _dio.get<dynamic>(
-        'https://m.douban.com/rexxar/api/v2/subject_collection/'
-        'movie_weekly_best/items',
-        queryParameters: <String, Object>{'count': 10},
-        options: Options(
-          headers: <String, Object>{
-            'User-Agent': _mobileUa,
-            'Referer': 'https://m.douban.com/',
-          },
-        ),
-      );
-      final data = _asMap(response.data);
-      final rawList = data?['subject_collection_items'];
-      if (rawList is List) {
-        for (final raw in rawList) {
-          final item = _asMap(raw);
-          if (item == null) continue;
-          final id = item['id']?.toString() ?? '';
-          final title = (item['title'] as String?)?.trim() ?? '';
-          if (id.isEmpty || title.isEmpty) continue;
-          final pic = _asMap(item['pic']);
-          final ratingMap = _asMap(item['rating']);
-          final cardSub = (item['card_subtitle'] as String?) ?? '';
-          final isTv = (item['type'] as String?) == 'tv';
-          results.add(
-            MetadataCandidate(
-              externalId: 'douban_$id',
-              provider: MetadataProviderType.douban,
-              title: title,
-              category: isTv ? MediaCategories.dramaCn : MediaCategories.movie,
-              year: (item['year'] as String?)?.trim() ?? '',
-              posterUrl: (pic?['large'] as String?) ?? (pic?['normal'] as String?),
-              totalEpisodes: isTv ? 0 : 1,
-              overview: cardSub,
-              rating: ratingMap != null ? _numToDouble(ratingMap['value']) : null,
-              emblemId: ReelEmblems.forSeed(title).id,
-              externalUrl: 'https://movie.douban.com/subject/$id/',
-            ),
-          );
+    const collections = <(String, String, int)>[
+      ('movie_weekly_best', MediaCategories.movie, 10),
+      ('tv_chinese_best_weekly', MediaCategories.dramaCn, 8),
+      ('tv_global_best_weekly', MediaCategories.dramaCn, 8),
+    ];
+    for (final (collection, category, count) in collections) {
+      try {
+        final response = await _dio.get<dynamic>(
+          'https://m.douban.com/rexxar/api/v2/subject_collection/'
+          '$collection/items',
+          queryParameters: <String, Object>{'count': count},
+          options: Options(
+            headers: <String, Object>{
+              'User-Agent': _mobileUa,
+              'Referer': 'https://m.douban.com/',
+            },
+          ),
+        );
+        final data = _asMap(response.data);
+        final rawList = data?['subject_collection_items'];
+        if (rawList is List) {
+          for (final raw in rawList) {
+            final item = _asMap(raw);
+            if (item == null) continue;
+            final id = item['id']?.toString() ?? '';
+            final title = (item['title'] as String?)?.trim() ?? '';
+            if (id.isEmpty || title.isEmpty) continue;
+            final pic = _asMap(item['pic']);
+            final ratingMap = _asMap(item['rating']);
+            final cardSub = (item['card_subtitle'] as String?) ?? '';
+            final isTv = (item['type'] as String?) == 'tv';
+            final yearRaw = (item['year'] as String?)?.trim() ?? '';
+            final year = yearRaw.isNotEmpty
+                ? yearRaw
+                : RegExp(r'^(\d{4})').firstMatch(cardSub)?.group(1) ?? '';
+            results.add(
+              MetadataCandidate(
+                externalId: 'douban_$id',
+                provider: MetadataProviderType.douban,
+                title: title,
+                category: category,
+                year: year,
+                posterUrl:
+                    (pic?['large'] as String?) ?? (pic?['normal'] as String?),
+                totalEpisodes: isTv ? 0 : 1,
+                overview: cardSub,
+                rating: ratingMap != null ? _numToDouble(ratingMap['value']) : null,
+                emblemId: ReelEmblems.forSeed(title).id,
+                externalUrl: 'https://movie.douban.com/subject/$id/',
+              ),
+            );
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
     try {
       final response = await _dio.get<dynamic>(
         'https://api.bgm.tv/v0/subjects',

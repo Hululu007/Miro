@@ -19,15 +19,16 @@ class SourceAggregatorService {
     Dio? dio,
     RuleSourceParser? ruleParser,
     WebDavSourceClient? webDavClient,
-  })  : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 4),
-                receiveTimeout: const Duration(seconds: 5),
-              ),
-            ),
-        _ruleParser = ruleParser ?? RuleSourceParser(dio: dio),
-        _webDavClient = webDavClient ?? WebDavSourceClient(dio: dio);
+  }) : _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 4),
+               receiveTimeout: const Duration(seconds: 5),
+             ),
+           ),
+       _ruleParser = ruleParser ?? RuleSourceParser(dio: dio),
+       _webDavClient = webDavClient ?? WebDavSourceClient(dio: dio);
 
   final SourceDao sourceDao;
   final Dio _dio;
@@ -68,13 +69,15 @@ class SourceAggregatorService {
     try {
       switch (type) {
         case VideoSourceType.ruleJson:
-          return await _ruleParser.search(source, keyword);
+          final hits = await _ruleParser.search(source, keyword);
+          return hits.map(_sanitizeHit).toList(growable: false);
         case VideoSourceType.webdav:
-          return await _webDavClient.search(source, keyword);
+          final hits = await _webDavClient.search(source, keyword);
+          return hits.map(_sanitizeHit).toList(growable: false);
         case VideoSourceType.webviewSniff:
           final config = RuleSourceParser.parsePayloadMap(source.rulePayload);
-          final template =
-              ((config?['searchUrl'] ?? config?['url']) as String?)?.trim();
+          final template = ((config?['searchUrl'] ?? config?['url']) as String?)
+              ?.trim();
           if (template == null || template.isEmpty) {
             return const <SourceSearchResult>[];
           }
@@ -87,7 +90,9 @@ class SourceAggregatorService {
               sourceId: source.sourceId,
               sourceName: source.name,
               sourceType: VideoSourceType.webviewSniff,
-              title: keyword.trim().isEmpty ? source.name : '网页嗅探 · ${keyword.trim()}',
+              title: keyword.trim().isEmpty
+                  ? source.name
+                  : '网页嗅探 · ${keyword.trim()}',
               episodeLabel: 'SNIFF',
               pageUrl: pageUrl,
             ),
@@ -96,6 +101,43 @@ class SourceAggregatorService {
     } catch (_) {
       return const <SourceSearchResult>[];
     }
+  }
+
+  /// MacCMS 的 vod_play_url 常把「分享页$$$线路$m3u8」整串塞进单字段，直接交给播放器必然打不开。
+  /// 这里统一抽取真正的视频直链；抽不出就把 streamUrl 丢掉，让它退回网页嗅探。
+  static SourceSearchResult _sanitizeHit(SourceSearchResult hit) {
+    final raw = hit.streamUrl?.trim() ?? '';
+    if (raw.isEmpty) return hit;
+    final clean = sanitizeStreamUrl(raw);
+    if (clean == raw) return hit;
+    return SourceSearchResult(
+      sourceId: hit.sourceId,
+      sourceName: hit.sourceName,
+      sourceType: hit.sourceType,
+      title: hit.title,
+      episodeLabel: hit.episodeLabel,
+      streamUrl: clean,
+      pageUrl: hit.pageUrl,
+      headers: hit.headers,
+      latencyMs: hit.latencyMs,
+    );
+  }
+
+  /// 从杂糅字符串中抽出可播放直链（优先 m3u8 / mp4）
+  static String? sanitizeStreamUrl(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return null;
+    final urls = RegExp(r'https?://[^\s$#]+')
+        .allMatches(value)
+        .map((m) => m.group(0)!)
+        .toList(growable: false);
+    if (urls.isEmpty) return null;
+    for (final url in urls) {
+      final low = url.toLowerCase();
+      if (low.contains('.m3u8') || low.contains('.mp4')) return url;
+    }
+    if (urls.length == 1 && !value.contains(r'$')) return urls.first;
+    return null;
   }
 
   /// 一键全源测速：并发探测每个影视源延迟，并将测速结果写入 `rulePayload.lastPingMs` 与 `priority`
@@ -228,8 +270,8 @@ class SourceAggregatorService {
     int latencyMs,
     bool reachable,
   ) {
-    final map = RuleSourceParser.parsePayloadMap(rawPayload) ??
-        <String, dynamic>{};
+    final map =
+        RuleSourceParser.parsePayloadMap(rawPayload) ?? <String, dynamic>{};
     map['lastPingMs'] = latencyMs;
     map['lastReachable'] = reachable;
     return jsonEncode(map);

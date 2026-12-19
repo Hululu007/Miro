@@ -17,7 +17,7 @@ import '../../../data/db/models/db_enums.dart';
 import '../../../data/db/seed/builtin_source_seeder.dart';
 import '../../library/services/metadata_preferences.dart';
 import '../../library/providers/library_providers.dart';
-import '../../library/presentation/bilibili_shell_screen.dart';
+import '../../home/providers/home_providers.dart';
 import '../../sources/services/source_aggregator_service.dart';
 import '../../sync/models/cloud_sync_config.dart';
 import '../../sync/providers/sync_providers.dart';
@@ -145,13 +145,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (_pingingSources || sources.isEmpty) return;
     setState(() => _pingingSources = true);
     try {
-      final results =
-          await ref.read(sourceAggregatorProvider).pingAllSources(sources);
+      final results = await ref
+          .read(sourceAggregatorProvider)
+          .pingAllSources(sources);
       final reachable = results.where((r) => r.reachable).length;
       if (mounted) {
-        _showToast(
-          '全源测速完成 · $reachable/${results.length} 可达，已按延迟自动排序',
-        );
+        _showToast('全源测速完成 · $reachable/${results.length} 可达，已按延迟自动排序');
       }
     } finally {
       if (mounted) setState(() => _pingingSources = false);
@@ -342,9 +341,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         '↑',
                         style: TextStyle(
                           fontSize: 14,
-                          color: entry.key == 0
-                              ? palette.line
-                              : palette.accent,
+                          color: entry.key == 0 ? palette.line : palette.accent,
                         ),
                       ),
                     ),
@@ -378,9 +375,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               final added = await BuiltInSourceSeeder.forceSeed(
                 ref.read(appDatabaseProvider),
               );
-              _showToast(
-                added == 0 ? '内置源都已在列表里了' : '已补回 $added 个内置影视源',
-              );
+              _showToast(added == 0 ? '内置源都已在列表里了' : '已补回 $added 个内置影视源');
             },
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -574,49 +569,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: ReelEmblems.all.map((emblem) {
-              final selected = previewEmblem.id == emblem.id;
-              return GestureDetector(
-                onTap: () => setState(() => _previewEmblemId = emblem.id),
-                child: Container(
-                  width: 92,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected ? palette.surfaceAlt : palette.bg,
-                    border: Border.all(
-                      color: selected ? palette.accent : palette.borderStrong,
-                      width: selected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      SvgPicture.string(
-                        emblem.buildSvg(selected ? palette.accent : palette.text),
-                        width: 18,
-                        height: 18,
+            children: ReelEmblems.all
+                .map((emblem) {
+                  final selected = previewEmblem.id == emblem.id;
+                  return GestureDetector(
+                    onTap: () => setState(() => _previewEmblemId = emblem.id),
+                    child: Container(
+                      width: 92,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 8,
                       ),
-                      const SizedBox(height: 5),
-                      Text(
-                        emblem.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: 10.5,
-                          color: selected ? palette.accent : palette.text,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
+                      decoration: BoxDecoration(
+                        color: selected ? palette.surfaceAlt : palette.bg,
+                        border: Border.all(
+                          color: selected
+                              ? palette.accent
+                              : palette.borderStrong,
+                          width: selected ? 1.5 : 1,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(growable: false),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          SvgPicture.string(
+                            emblem.buildSvg(
+                              selected ? palette.accent : palette.text,
+                            ),
+                            width: 18,
+                            height: 18,
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            emblem.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'serif',
+                              fontSize: 10.5,
+                              color: selected ? palette.accent : palette.text,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                })
+                .toList(growable: false),
           ),
           const SizedBox(height: 10),
           Row(
@@ -834,44 +836,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: 6),
           Row(
-            children: SnapshotSyncPolicy.values.map((policy) {
-              final active = syncState.snapshotPolicy == policy;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    right: policy == SnapshotSyncPolicy.off ? 0 : 6,
-                  ),
-                  child: GestureDetector(
-                    key: Key('snapshot-policy-${policy.storageValue}'),
-                    onTap: () => ref
-                        .read(cloudSyncControllerProvider.notifier)
-                        .setSnapshotPolicy(policy),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: active ? palette.accent : palette.bg,
-                        border: Border.all(
-                          color: active ? palette.accent : palette.borderStrong,
-                        ),
+            children: SnapshotSyncPolicy.values
+                .map((policy) {
+                  final active = syncState.snapshotPolicy == policy;
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: policy == SnapshotSyncPolicy.off ? 0 : 6,
                       ),
-                      child: Text(
-                        policy.label,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 10,
-                          fontWeight:
-                              active ? FontWeight.w700 : FontWeight.w500,
-                          color: active
-                              ? const Color(0xFFEAE5DA)
-                              : palette.text,
+                      child: GestureDetector(
+                        key: Key('snapshot-policy-${policy.storageValue}'),
+                        onTap: () => ref
+                            .read(cloudSyncControllerProvider.notifier)
+                            .setSnapshotPolicy(policy),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: active ? palette.accent : palette.bg,
+                            border: Border.all(
+                              color: active
+                                  ? palette.accent
+                                  : palette.borderStrong,
+                            ),
+                          ),
+                          child: Text(
+                            policy.label,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10,
+                              fontWeight: active
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: active
+                                  ? const Color(0xFFEAE5DA)
+                                  : palette.text,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              );
-            }).toList(growable: false),
+                  );
+                })
+                .toList(growable: false),
           ),
 
           if (syncState.pendingChanges > 0 ||
@@ -1000,7 +1007,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             padding: const EdgeInsets.only(bottom: 7),
             child: GestureDetector(
               key: const Key('settings-open-bilibili'),
-              onTap: () => BilibiliShellScreen.open(context),
+              onTap: () {
+                ref.read(libraryModeProvider.notifier).select('bilibili');
+                ref.read(activeTabProvider.notifier).select(ReelTab.library);
+              },
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
                 decoration: BoxDecoration(
@@ -1012,10 +1022,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Expanded(
                       child: Text(
                         '内置 B 站：登录自己账号看片 / 弹幕，右上角一键收进影库',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: palette.text,
-                        ),
+                        style: TextStyle(fontSize: 11.5, color: palette.text),
                       ),
                     ),
                     Icon(Icons.chevron_right, size: 16, color: palette.accent),
@@ -1046,8 +1053,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   : (reachable == false ? '超时 ${pingMs}ms' : '${pingMs}ms');
               final pingColor =
                   (pingMs != null && pingMs < 60 && reachable != false)
-                      ? palette.bronze
-                      : palette.accent;
+                  ? palette.bronze
+                  : palette.accent;
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 7),
@@ -1090,7 +1097,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   ),
                                   children: <InlineSpan>[
                                     TextSpan(
-                                      text: '[${type.dbValue.toUpperCase()}] · 延迟 ',
+                                      text:
+                                          '[${type.dbValue.toUpperCase()}] · 延迟 ',
                                     ),
                                     TextSpan(
                                       text: pingText,

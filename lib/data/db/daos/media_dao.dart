@@ -98,8 +98,15 @@ class MediaDao extends DatabaseAccessor<AppDatabase> with _$MediaDaoMixin {
   }
 
   /// 本地直接插入或覆盖更新
-  Future<void> upsertMedia(MediaItemsCompanion entry) {
-    return into(mediaItems).insertOnConflictUpdate(entry);
+  Future<void> upsertMedia(MediaItemsCompanion entry) async {
+    final id = entry.id.value;
+    // 已存在时走局部 UPDATE：insertOnConflictUpdate 要求 INSERT 也带齐所有 NOT NULL 列，
+    // 只改标题/标签/资料的局部 companion 会在冲突处理前就整条失败。
+    if (await getById(id) != null) {
+      await (update(mediaItems)..where((t) => t.id.equals(id))).write(entry);
+      return;
+    }
+    await into(mediaItems).insert(entry);
   }
 
   /// VPS 增量同步拉取专用：仅当远端 updated_at 较新时覆盖本地记录
