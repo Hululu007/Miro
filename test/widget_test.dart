@@ -36,52 +36,51 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets(
-    'Phone layout shows 4-icon nav and catalogue as home',
-    (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('Phone layout shows 4-icon nav and catalogue as home', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            appDatabaseProvider.overrideWithValue(db),
-          ],
-          child: const ReelLogApp(),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          appDatabaseProvider.overrideWithValue(db),
+        ],
+        child: const ReelLogApp(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
-      // Phone uses bottom 5-icon bar, NOT iPad rail
-      expect(find.byKey(const Key('phone-bottom-nav')), findsOneWidget);
-      expect(find.byKey(const Key('ipad-nav-rail')), findsNothing);
+    // Phone uses bottom 5-icon bar, NOT iPad rail
+    expect(find.byKey(const Key('phone-bottom-nav')), findsOneWidget);
+    expect(find.byKey(const Key('ipad-nav-rail')), findsNothing);
 
-      // Home is the catalogue now: header + category filters
-      expect(find.textContaining('片库 ·'), findsOneWidget);
-      expect(find.byKey(const Key('library-mode-library')), findsOneWidget);
+    // 首页就是馆藏（内含片库全站目录）
+    expect(find.text('馆藏剧目'), findsOneWidget);
+    expect(find.byKey(const Key('library-mode-bilibili')), findsOneWidget);
 
-      // Switch to Settings tab via pure-vector icon & switch to Day + Cobalt
-      await tester.tap(find.byKey(const Key('nav-tab-settings')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      expect(find.text('暗房设置'), findsOneWidget);
+    // Switch to Settings tab via pure-vector icon & switch to Day + Cobalt
+    await tester.tap(find.byKey(const Key('nav-tab-settings')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('暗房设置'), findsOneWidget);
 
-      await tester.tap(find.text('☀ 日间骨白'));
-      await tester.pump();
-      await tester.tap(find.text(ReelThemeType.cobalt.displayName));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('☀ 日间骨白'));
+    await tester.pump();
+    await tester.tap(find.text(ReelThemeType.cobalt.displayName));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
 
-      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, ReelPalette.cobaltLight.bg);
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(scaffold.backgroundColor, ReelPalette.cobaltLight.bg);
 
-      await unmountAndFlushDriftTimers(tester);
-    },
-  );
+    await unmountAndFlushDriftTimers(tester);
+  });
 
   testWidgets('iPad landscape switches automatically to left Navigation Rail', (
     WidgetTester tester,
@@ -108,8 +107,8 @@ void main() {
     expect(find.text('映'), findsOneWidget);
     expect(find.text('VPS·SYNC'), findsOneWidget);
 
-    // Home is the catalogue on iPad too
-    expect(find.textContaining('片库 ·'), findsOneWidget);
+    // 首页就是馆藏 on iPad too
+    expect(find.text('馆藏剧目'), findsOneWidget);
 
     await unmountAndFlushDriftTimers(tester);
   });

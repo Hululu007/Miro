@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,8 +21,8 @@ import '../../player/presentation/reel_playback_launcher.dart';
 import '../../sources/models/source_models.dart';
 import '../../sources/presentation/webview_sniffer_screen.dart';
 import '../../sync/providers/sync_providers.dart';
-import 'discover_catalog_panel.dart';
 import '../providers/library_providers.dart';
+import '../services/catalog_seed.dart';
 import '../services/metadata_models.dart';
 import 'widgets/library_online_results_panel.dart';
 import 'media_detail_screen.dart';
@@ -47,16 +48,75 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   late final TextEditingController _searchController;
+  final ScrollController _catalogScroll = ScrollController();
+  Timer? _searchDebounce;
+  bool _loadingMore = false;
+  bool _hasMore = true;
+  int _nextPage = 1;
+  int _searchToken = 0;
   bool _discoverOpen = false;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
+    _catalogScroll.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadCatalogPage();
+    });
+  }
+
+  void _onScroll() {
+    if (ref.read(libraryQueryProvider).trim().isNotEmpty) return;
+    if (!_catalogScroll.hasClients) return;
+    final pos = _catalogScroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 600) _loadCatalogPage();
+  }
+
+  /// 首页馆藏即片库：逐页把红牛全站目录落进本地，滚动续拉。
+  Future<void> _loadCatalogPage() async {
+    if (_loadingMore || !_hasMore) return;
+    _loadingMore = true;
+    try {
+      final page = await ref
+          .read(maccmsCatalogServiceProvider)
+          .fetchPage(page: _nextPage, pageSize: _nextPage == 1 ? 100 : 50);
+      if (!mounted) return;
+      await seedCatalogEntries(ref, page.items);
+      _nextPage++;
+      _hasMore = page.hasMore;
+    } catch (_) {
+      // 网络差就停在这页，下次滚动再试
+    } finally {
+      _loadingMore = false;
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) return;
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      _searchCatalog(query);
+    });
+  }
+
+  /// 本地库里没有的片，用片库接口按片名搜出来补进馆藏。
+  Future<void> _searchCatalog(String query) async {
+    final token = ++_searchToken;
+    try {
+      final page = await ref
+          .read(maccmsCatalogServiceProvider)
+          .fetchPage(query: query, page: 1, pageSize: 40);
+      if (!mounted || token != _searchToken) return;
+      await seedCatalogEntries(ref, page.items);
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _catalogScroll.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -415,6 +475,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Widget build(BuildContext context) {
     final palette = context.reelPalette;
     final appearance = ref.watch(appearanceControllerProvider);
+    ref.listen<String>(
+      libraryQueryProvider,
+      (_, next) => _onQueryChanged(next),
+    );
     final selectedCat = ref.watch(libraryCategoryProvider);
     final query = ref.watch(libraryQueryProvider);
     final allMedia =
@@ -434,82 +498,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final isWide = MediaQuery.sizeOf(context).width >= ReelShell.ipadBreakpoint;
     final gridColumns = isWide ? 4 : 2;
     final existingIds = allMedia.map((m) => m.id).toSet();
-
-    if (mode == 'discover') {
-      return SafeArea(
-        bottom: false,
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      '片库 · 12 万+ 部',
-                      style: TextStyle(
-                        fontFamily: 'serif',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: palette.text,
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    key: const Key('library-mode-library'),
-                    onTap: () => ref
-                        .read(libraryModeProvider.notifier)
-                        .select('library'),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: palette.borderStrong),
-                      ),
-                      child: Text(
-                        '馆藏',
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 10.5,
-                          color: palette.text,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  GestureDetector(
-                    key: const Key('discover-mode-bilibili'),
-                    onTap: () => ref
-                        .read(libraryModeProvider.notifier)
-                        .select('bilibili'),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: palette.borderStrong),
-                      ),
-                      child: Text(
-                        'B站',
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 10.5,
-                          color: palette.text,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Expanded(child: DiscoverCatalogPanel()),
-          ],
-        ),
-      );
-    }
 
     if (mode == 'bilibili') {
       return SafeArea(
@@ -545,7 +533,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         border: Border.all(color: palette.borderStrong),
                       ),
                       child: Text(
-                        '← 回影库',
+                        '片库',
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 10.5,
@@ -567,6 +555,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       bottom: false,
       child: CustomScrollView(
         key: const Key('library-scroll-view'),
+        controller: _catalogScroll,
         slivers: <Widget>[
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
@@ -603,31 +592,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      key: const Key('library-mode-discover'),
-                      onTap: () => ref
-                          .read(libraryModeProvider.notifier)
-                          .select('discover'),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: palette.accent),
-                        ),
-                        child: Text(
-                          '片库',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: palette.accent,
-                          ),
-                        ),
                       ),
                     ),
                     const SizedBox(width: 6),

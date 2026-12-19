@@ -256,60 +256,69 @@ void main() {
       ]);
     });
 
-    test('getPeriodSummary aggregates day / month / year / all accurately', () async {
-      final day = await db.statsDao.getPeriodSummary(
-        StatsPeriod.day,
-        reference: refDate,
-      );
-      expect(day.totalWallSec, 1800 + 4500);
-      expect(day.totalMediaSec, 2700 + 4500);
-      expect(day.savedBySpeedSec, 900);
-      expect(day.sessionCount, 2);
-      expect(day.distinctMediaCount, 1);
-      expect(day.activeDays, 1);
+    test(
+      'getPeriodSummary aggregates day / month / year / all accurately',
+      () async {
+        final day = await db.statsDao.getPeriodSummary(
+          StatsPeriod.day,
+          reference: refDate,
+        );
+        expect(day.totalWallSec, 1800 + 4500);
+        expect(day.totalMediaSec, 2700 + 4500);
+        expect(day.savedBySpeedSec, 900);
+        expect(day.sessionCount, 2);
+        expect(day.distinctMediaCount, 1);
+        expect(day.activeDays, 1);
 
-      final month = await db.statsDao.getPeriodSummary(
-        StatsPeriod.month,
-        reference: refDate,
-      );
-      expect(month.totalWallSec, 1800 + 4500 + 3600);
-      expect(month.sessionCount, 3);
-      expect(month.distinctMediaCount, 2);
-      expect(month.activeDays, 2);
+        final month = await db.statsDao.getPeriodSummary(
+          StatsPeriod.month,
+          reference: refDate,
+        );
+        expect(month.totalWallSec, 1800 + 4500 + 3600);
+        expect(month.sessionCount, 3);
+        expect(month.distinctMediaCount, 2);
+        expect(month.activeDays, 2);
 
-      final all = await db.statsDao.getPeriodSummary(
-        StatsPeriod.all,
-        reference: refDate,
-      );
-      expect(all.totalWallSec, 1800 + 4500 + 3600 + 1800);
-      expect(all.sessionCount, 4);
-      expect(all.activeDays, 3);
-    });
+        final all = await db.statsDao.getPeriodSummary(
+          StatsPeriod.all,
+          reference: refDate,
+        );
+        expect(all.totalWallSec, 1800 + 4500 + 3600 + 1800);
+        expect(all.sessionCount, 4);
+        expect(all.activeDays, 3);
+      },
+    );
 
-    test('getWatchTimeline returns joined titles ordered newest first', () async {
-      final timeline = await db.statsDao.getWatchTimeline(limit: 10);
-      expect(timeline.length, 4);
-      expect(timeline.first.sessionId, 's1');
-      expect(timeline.first.mediaTitle, '葬送的芙莉莲');
-      expect(timeline.first.category, MediaCategories.animeJp);
-    });
+    test(
+      'getWatchTimeline returns joined titles ordered newest first',
+      () async {
+        final timeline = await db.statsDao.getWatchTimeline(limit: 10);
+        expect(timeline.length, 4);
+        expect(timeline.first.sessionId, 's1');
+        expect(timeline.first.mediaTitle, '葬送的芙莉莲');
+        expect(timeline.first.category, MediaCategories.animeJp);
+      },
+    );
 
-    test('getDailyHeatmap returns 28 contiguous days with moonPhaseLevel', () async {
-      final heatmap = await db.statsDao.getDailyHeatmap(
-        days: 28,
-        endDate: refDate,
-      );
-      expect(heatmap.length, 28);
-      // Last bucket is 2026-12-18 (6300s => level 3)
-      expect(heatmap.last.wallDurationSec, 6300);
-      expect(heatmap.last.sessionCount, 2);
-      expect(heatmap.last.moonPhaseLevel, 3);
-      // Second to last bucket is 2026-12-17 (3600s => level 2)
-      expect(heatmap[26].wallDurationSec, 3600);
-      expect(heatmap[26].moonPhaseLevel, 2);
-      // Earlier empty day has level 0
-      expect(heatmap.first.moonPhaseLevel, 0);
-    });
+    test(
+      'getDailyHeatmap returns 28 contiguous days with moonPhaseLevel',
+      () async {
+        final heatmap = await db.statsDao.getDailyHeatmap(
+          days: 28,
+          endDate: refDate,
+        );
+        expect(heatmap.length, 28);
+        // Last bucket is 2026-12-18 (6300s => level 3)
+        expect(heatmap.last.wallDurationSec, 6300);
+        expect(heatmap.last.sessionCount, 2);
+        expect(heatmap.last.moonPhaseLevel, 3);
+        // Second to last bucket is 2026-12-17 (3600s => level 2)
+        expect(heatmap[26].wallDurationSec, 3600);
+        expect(heatmap[26].moonPhaseLevel, 2);
+        // Earlier empty day has level 0
+        expect(heatmap.first.moonPhaseLevel, 0);
+      },
+    );
 
     test('getHourlyDistribution fills all 24 hours', () async {
       final hourly = await db.statsDao.getHourlyDistribution();
@@ -320,49 +329,55 @@ void main() {
       expect(hourly[12].wallDurationSec, 0);
     });
 
-    test('getPersonalRecords finds longest media, day, session, and latest night', () async {
-      final records = await db.statsDao.getPersonalRecords();
-      expect(records.longestMedia?.mediaId, 'm_frieren');
-      expect(records.longestMedia?.totalWallSec, 6300);
+    test(
+      'getPersonalRecords finds longest media, day, session, and latest night',
+      () async {
+        final records = await db.statsDao.getPersonalRecords();
+        expect(records.longestMedia?.mediaId, 'm_frieren');
+        expect(records.longestMedia?.totalWallSec, 6300);
 
-      expect(records.longestDay?.date, DateTime(2026, 12, 18));
-      expect(records.longestDay?.totalWallSec, 6300);
+        expect(records.longestDay?.date, DateTime(2026, 12, 18));
+        expect(records.longestDay?.totalWallSec, 6300);
 
-      expect(records.longestSession?.sessionId, 's2');
-      expect(records.longestSession?.wallDurationSec, 4500);
+        expect(records.longestSession?.sessionId, 's2');
+        expect(records.longestSession?.wallDurationSec, 4500);
 
-      // 02:45 post-midnight beats 23:00
-      expect(records.latestNight?.sessionId, 's2');
-    });
+        // 02:45 post-midnight beats 23:00
+        expect(records.latestNight?.sessionId, 's2');
+      },
+    );
 
-    test('category split, device split, completion stats & media summary', () async {
-      final categories = await db.statsDao.getCategorySplit();
-      expect(categories.length, 2);
-      expect(categories.first.category, MediaCategories.animeJp);
-      expect(categories.first.wallDurationSec, 6300);
-      expect(categories.last.category, MediaCategories.dramaCn);
-      expect(categories.last.wallDurationSec, 5400);
+    test(
+      'category split, device split, completion stats & media summary',
+      () async {
+        final categories = await db.statsDao.getCategorySplit();
+        expect(categories.length, 2);
+        expect(categories.first.category, MediaCategories.animeJp);
+        expect(categories.first.wallDurationSec, 6300);
+        expect(categories.last.category, MediaCategories.dramaCn);
+        expect(categories.last.wallDurationSec, 5400);
 
-      final devices = await db.statsDao.getDeviceSplit();
-      expect(devices.length, 2);
-      expect(devices.first.deviceType, ReelDeviceType.ipad.dbValue);
-      expect(devices.first.wallDurationSec, 6300);
-      expect(devices.last.deviceType, ReelDeviceType.androidPhone.dbValue);
-      expect(devices.last.wallDurationSec, 5400);
+        final devices = await db.statsDao.getDeviceSplit();
+        expect(devices.length, 2);
+        expect(devices.first.deviceType, ReelDeviceType.ipad.dbValue);
+        expect(devices.first.wallDurationSec, 6300);
+        expect(devices.last.deviceType, ReelDeviceType.androidPhone.dbValue);
+        expect(devices.last.wallDurationSec, 5400);
 
-      final completion = await db.statsDao.getCompletionStats();
-      expect(completion.totalCount, 3);
-      expect(completion.completedCount, 1);
-      expect(completion.watchingCount, 1);
-      expect(completion.wishlistCount, 1);
-      expect(completion.completionRate, closeTo(0.5, 0.001));
+        final completion = await db.statsDao.getCompletionStats();
+        expect(completion.totalCount, 3);
+        expect(completion.completedCount, 1);
+        expect(completion.watchingCount, 1);
+        expect(completion.wishlistCount, 1);
+        expect(completion.completionRate, closeTo(0.5, 0.001));
 
-      final summary = await db.statsDao.getMediaWatchSummary('m_frieren');
-      expect(summary.totalWallSec, 6300);
-      expect(summary.sessionCount, 2);
-      expect(summary.maxRewatchCount, 2);
-      expect(summary.firstWatchedAt, isNotNull);
-      expect(summary.lastWatchedAt, isNotNull);
-    });
+        final summary = await db.statsDao.getMediaWatchSummary('m_frieren');
+        expect(summary.totalWallSec, 6300);
+        expect(summary.sessionCount, 2);
+        expect(summary.maxRewatchCount, 2);
+        expect(summary.firstWatchedAt, isNotNull);
+        expect(summary.lastWatchedAt, isNotNull);
+      },
+    );
   });
 }

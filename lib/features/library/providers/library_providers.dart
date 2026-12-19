@@ -51,7 +51,7 @@ final libraryModeProvider = NotifierProvider<LibraryModeNotifier, String>(
 
 class LibraryModeNotifier extends Notifier<String> {
   @override
-  String build() => 'discover';
+  String build() => 'library';
 
   void select(String mode) {
     if (state != mode) state = mode;

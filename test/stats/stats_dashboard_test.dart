@@ -19,46 +19,49 @@ void main() {
   });
 
   group('StatsLayoutController & ReelBadgesCatalog unit tests', () {
-    test('StatsLayoutController persists module visibility and drag-reorder', () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final prefs = await SharedPreferences.getInstance();
+    test(
+      'StatsLayoutController persists module visibility and drag-reorder',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final prefs = await SharedPreferences.getInstance();
 
-      final container = ProviderContainer(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-      );
-      addTearDown(container.dispose);
+        final container = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(container.dispose);
 
-      final ctrl = container.read(statsLayoutControllerProvider.notifier);
-      expect(
-        container.read(statsLayoutControllerProvider).order.first,
-        StatsModuleId.summary,
-      );
+        final ctrl = container.read(statsLayoutControllerProvider.notifier);
+        expect(
+          container.read(statsLayoutControllerProvider).order.first,
+          StatsModuleId.summary,
+        );
 
-      // Hide chronicle & move badges to index 0
-      await ctrl.setModuleVisible(StatsModuleId.chronicle, false);
-      await ctrl.reorder(2, 0);
+        // Hide chronicle & move badges to index 0
+        await ctrl.setModuleVisible(StatsModuleId.chronicle, false);
+        await ctrl.reorder(2, 0);
 
-      final updated = container.read(statsLayoutControllerProvider);
-      expect(updated.isVisible(StatsModuleId.chronicle), isFalse);
-      expect(updated.order.first, StatsModuleId.badges);
+        final updated = container.read(statsLayoutControllerProvider);
+        expect(updated.isVisible(StatsModuleId.chronicle), isFalse);
+        expect(updated.order.first, StatsModuleId.badges);
 
-      // Reload in fresh container -> persisted state restored
-      final restoredContainer = ProviderContainer(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-      );
-      addTearDown(restoredContainer.dispose);
-      final restored = restoredContainer.read(statsLayoutControllerProvider);
-      expect(restored.isVisible(StatsModuleId.chronicle), isFalse);
-      expect(restored.order.first, StatsModuleId.badges);
+        // Reload in fresh container -> persisted state restored
+        final restoredContainer = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(restoredContainer.dispose);
+        final restored = restoredContainer.read(statsLayoutControllerProvider);
+        expect(restored.isVisible(StatsModuleId.chronicle), isFalse);
+        expect(restored.order.first, StatsModuleId.badges);
 
-      await restoredContainer
-          .read(statsLayoutControllerProvider.notifier)
-          .resetDefaults();
-      expect(
-        restoredContainer.read(statsLayoutControllerProvider).order.first,
-        StatsModuleId.summary,
-      );
-    });
+        await restoredContainer
+            .read(statsLayoutControllerProvider.notifier)
+            .resetDefaults();
+        expect(
+          restoredContainer.read(statsLayoutControllerProvider).order.first,
+          StatsModuleId.summary,
+        );
+      },
+    );
 
     test('ReelBadgesCatalog has 24 regular + 6 hidden badges with pure geometric SVG and live DB evaluation', () async {
       expect(ReelBadgesCatalog.all.length, 30);

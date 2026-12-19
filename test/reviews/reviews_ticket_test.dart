@@ -171,51 +171,52 @@ void main() {
     },
   );
 
-  testWidgets('iPad landscape renders ReviewsScreen in two-column ticket grid', (
-    WidgetTester tester,
-  ) async {
-    tester.view.physicalSize = const Size(1024, 768);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'iPad landscape renders ReviewsScreen in two-column ticket grid',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          appDatabaseProvider.overrideWithValue(db),
-        ],
-        child: const ReelLogApp(),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            appDatabaseProvider.overrideWithValue(db),
+          ],
+          child: const ReelLogApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    await tester.tap(find.byKey(const Key('rail-tab-stats')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('stats-card-reviews')),
-      300,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const Key('stats-screen')),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.pump();
+      await tester.tap(find.byKey(const Key('rail-tab-stats')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('stats-card-reviews')),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('stats-screen')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pump();
 
-    expect(find.byKey(const Key('stats-card-reviews')), findsOneWidget);
-    expect(
-      find.byKey(const Key('cinema-ticket-seed-review-frieren')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('cinema-ticket-seed-review-season')),
-      findsOneWidget,
-    );
+      expect(find.byKey(const Key('stats-card-reviews')), findsOneWidget);
+      expect(
+        find.byKey(const Key('cinema-ticket-seed-review-frieren')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('cinema-ticket-seed-review-season')),
+        findsOneWidget,
+      );
 
-    await unmountAndFlushDriftTimers(tester);
-  });
+      await unmountAndFlushDriftTimers(tester);
+    },
+  );
 }

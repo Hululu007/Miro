@@ -43,8 +43,8 @@ class _MockCfWorkerR2Adapter implements HttpClientAdapter {
     final path = options.uri.path;
 
     // GET /api/sync/:user_hash/version
-    final verMatch =
-        RegExp(r'^/api/sync/([a-f0-9]{32})/version$').firstMatch(path);
+    final verMatch = RegExp(r'^/api/sync/([a-f0-9]{32})/version$')
+        .firstMatch(path);
     if (verMatch != null && options.method == 'GET') {
       final hash = verMatch.group(1)!;
       final list = deltasByUserHash[hash] ?? const <Map<String, Object?>>[];
@@ -55,15 +55,16 @@ class _MockCfWorkerR2Adapter implements HttpClientAdapter {
     }
 
     // GET /api/sync/:user_hash/pull?since=N
-    final pullMatch =
-        RegExp(r'^/api/sync/([a-f0-9]{32})/pull$').firstMatch(path);
+    final pullMatch = RegExp(r'^/api/sync/([a-f0-9]{32})/pull$')
+        .firstMatch(path);
     if (pullMatch != null && options.method == 'GET') {
       final hash = pullMatch.group(1)!;
       final since =
           int.tryParse(options.uri.queryParameters['since'] ?? '0') ?? 0;
       final list = deltasByUserHash[hash] ?? const <Map<String, Object?>>[];
-      final filtered =
-          list.where((d) => (d['version'] as int) > since).toList();
+      final filtered = list
+          .where((d) => (d['version'] as int) > since)
+          .toList();
       return _jsonOk(<String, Object?>{
         'version': list.length,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
@@ -72,8 +73,8 @@ class _MockCfWorkerR2Adapter implements HttpClientAdapter {
     }
 
     // POST /api/sync/:user_hash/push
-    final pushMatch =
-        RegExp(r'^/api/sync/([a-f0-9]{32})/push$').firstMatch(path);
+    final pushMatch = RegExp(r'^/api/sync/([a-f0-9]{32})/push$')
+        .firstMatch(path);
     if (pushMatch != null && options.method == 'POST') {
       final hash = pushMatch.group(1)!;
       final rawBytes = await _readStream(requestStream);
@@ -98,9 +99,9 @@ class _MockCfWorkerR2Adapter implements HttpClientAdapter {
     }
 
     // PUT / GET /api/sync/:user_hash/media/:note_id
-    final mediaMatch =
-        RegExp(r'^/api/sync/([a-f0-9]{32})/media/([a-zA-Z0-9_-]+)$')
-            .firstMatch(path);
+    final mediaMatch = RegExp(
+      r'^/api/sync/([a-f0-9]{32})/media/([a-zA-Z0-9_-]+)$',
+    ).firstMatch(path);
     if (mediaMatch != null) {
       final key = '${mediaMatch.group(1)}/${mediaMatch.group(2)}';
       if (options.method == 'PUT') {
@@ -143,12 +144,12 @@ class _MockCfWorkerR2Adapter implements HttpClientAdapter {
   }
 
   ResponseBody _jsonOk(Map<String, Object?> json) => ResponseBody.fromString(
-        jsonEncode(json),
-        200,
-        headers: const <String, List<String>>{
-          Headers.contentTypeHeader: <String>['application/json; charset=utf-8'],
-        },
-      );
+    jsonEncode(json),
+    200,
+    headers: const <String, List<String>>{
+      Headers.contentTypeHeader: <String>['application/json; charset=utf-8'],
+    },
+  );
 
   @override
   void close({bool force = false}) {}
@@ -163,16 +164,18 @@ void main() {
     test('generates Sync Code, derives 32-char SHA-256 user_hash, and encrypts/decrypts JSON & media', () async {
       final crypto = SyncCryptoService(pbkdf2Iterations: 1000);
       final code = SyncCryptoService.generateSyncCode();
-      expect(code, matches(RegExp(r'^REEL-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$')));
+      expect(
+        code,
+        matches(
+          RegExp(r'^REEL-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$'),
+        ),
+      );
 
       final hash = await crypto.deriveUserHash(code);
       expect(hash, matches(RegExp(r'^[a-f0-9]{32}$')));
 
       // Encrypt + decrypt JSON payload
-      final plain = <String, Object?>{
-        'title': '葬送的芙莉莲',
-        'note': '绝美构图 · 花田魔法',
-      };
+      final plain = <String, Object?>{'title': '葬送的芙莉莲', 'note': '绝美构图 · 花田魔法'};
       final encrypted = await crypto.encryptJsonPayload(
         syncCode: code,
         payload: plain,
@@ -197,7 +200,9 @@ void main() {
       );
 
       // Media bytes encryption & tamper detection
-      final fakeWebp = Uint8List.fromList(utf8.encode('RIFF....WEBPVP8_DEMO_STILL'));
+      final fakeWebp = Uint8List.fromList(
+        utf8.encode('RIFF....WEBPVP8_DEMO_STILL'),
+      );
       final encMedia = await crypto.encryptMediaBytes(
         syncCode: code,
         plainBytes: fakeWebp,
@@ -248,7 +253,9 @@ void main() {
 
       var currentNetwork = <ConnectivityResult>[ConnectivityResult.mobile];
       int compressInvocations = 0;
-      final fakeWebpOut = Uint8List.fromList(utf8.encode('RIFF_COMPRESSED_WEBP_1080_Q75'));
+      final fakeWebpOut = Uint8List.fromList(
+        utf8.encode('RIFF_COMPRESSED_WEBP_1080_Q75'),
+      );
 
       final containerA = ProviderContainer(
         overrides: [
@@ -264,12 +271,13 @@ void main() {
               dio: sharedDio,
               connectivityChecker: () async => currentNetwork,
               cacheDirectoryResolver: () async => dirA,
-              compressor: (bytes, {required maxDimension, required quality}) async {
-                compressInvocations++;
-                expect(maxDimension, 1080);
-                expect(quality, 75);
-                return fakeWebpOut;
-              },
+              compressor:
+                  (bytes, {required maxDimension, required quality}) async {
+                    compressInvocations++;
+                    expect(maxDimension, 1080);
+                    expect(quality, 75);
+                    return fakeWebpOut;
+                  },
             );
           }),
         ],
@@ -286,7 +294,10 @@ void main() {
       // 1. Offline push queues cleanly
       r2Adapter.failNetwork = true;
       await ctrlA.markDirtyAndSilentPush('offline_edit');
-      expect(containerA.read(cloudSyncControllerProvider).pendingChanges, greaterThan(0));
+      expect(
+        containerA.read(cloudSyncControllerProvider).pendingChanges,
+        greaterThan(0),
+      );
 
       // 2. Back online -> push encrypted text delta to R2
       r2Adapter.failNetwork = false;
@@ -340,7 +351,9 @@ void main() {
               crypto: sharedCrypto,
               queueStorage: ref.watch(snapshotQueueStorageProvider),
               dio: sharedDio,
-              connectivityChecker: () async => <ConnectivityResult>[ConnectivityResult.wifi],
+              connectivityChecker: () async => <ConnectivityResult>[
+                ConnectivityResult.wifi,
+              ],
               cacheDirectoryResolver: () async => dirB,
             );
           }),
@@ -377,42 +390,47 @@ void main() {
       expect(await fetchedFile.readAsBytes(), fakeWebpOut);
 
       // Local DB snapshotPath is now updated for instant subsequent reads
-      final updatedNoteB = (await dbB.noteDao.getByMediaId('bgm_frieren')).first;
+      final updatedNoteB = (await dbB.noteDao.getByMediaId('bgm_frieren'))
+          .first;
       expect(updatedNoteB.snapshotPath, fetchedFile.path);
     });
   });
 
   group('DataExportService (JSON + CSV)', () {
-    test('exports full JSON backup and UTF-8 BOM CSV sessions to local files', () async {
-      final db = AppDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      await DemoSeedService.seedIfEmpty(db);
+    test(
+      'exports full JSON backup and UTF-8 BOM CSV sessions to local files',
+      () async {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        await DemoSeedService.seedIfEmpty(db);
 
-      final tempDir =
-          await Directory.systemTemp.createTemp('reellog_export_test_');
-      addTearDown(() => tempDir.delete(recursive: true));
+        final tempDir = await Directory.systemTemp.createTemp(
+          'reellog_export_test_',
+        );
+        addTearDown(() => tempDir.delete(recursive: true));
 
-      final exporter = DataExportService(
-        db: db,
-        directoryResolver: () async => tempDir,
-      );
+        final exporter = DataExportService(
+          db: db,
+          directoryResolver: () async => tempDir,
+        );
 
-      final jsonRes = await exporter.exportJsonToFile(vpsVersion: 7);
-      expect(File(jsonRes.filePath).existsSync(), isTrue);
-      final parsed = jsonDecode(jsonRes.content) as Map<String, dynamic>;
-      expect(parsed['app'], 'ReelLog');
-      expect(parsed['vps_version'], 7);
-      expect((parsed['media_items'] as List).length, 6);
-      expect((parsed['watch_sessions'] as List).length, 3);
+        final jsonRes = await exporter.exportJsonToFile(vpsVersion: 7);
+        expect(File(jsonRes.filePath).existsSync(), isTrue);
+        final parsed = jsonDecode(jsonRes.content) as Map<String, dynamic>;
+        expect(parsed['app'], 'ReelLog');
+        expect(parsed['vps_version'], 7);
+        expect((parsed['media_items'] as List).length, 6);
+        expect((parsed['watch_sessions'] as List).length, 3);
 
-      final csvRes = await exporter.exportCsvToFile();
-      expect(File(csvRes.filePath).existsSync(), isTrue);
-      expect(
-        csvRes.content.startsWith('\uFEFFsession_id,media_id,title'),
-        isTrue,
-      );
-      expect(csvRes.content, contains('葬送的芙莉莲'));
-      expect(csvRes.recordCount, 3);
-    });
+        final csvRes = await exporter.exportCsvToFile();
+        expect(File(csvRes.filePath).existsSync(), isTrue);
+        expect(
+          csvRes.content.startsWith('\uFEFFsession_id,media_id,title'),
+          isTrue,
+        );
+        expect(csvRes.content, contains('葬送的芙莉莲'));
+        expect(csvRes.recordCount, 3);
+      },
+    );
   });
 }

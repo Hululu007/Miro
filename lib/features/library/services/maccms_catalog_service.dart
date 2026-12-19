@@ -75,6 +75,14 @@ class MaccmsCatalogService {
     (19, '纪录片', '其他'),
   ];
 
+  /// 不带叶子分类拉全量时，用接口返回的 type_name 归到馆藏分区
+  static String categoryForName(String name) {
+    if (name.contains('动漫') || name.contains('动画')) return '日漫';
+    if (name.contains('电影') || name.endsWith('片')) return '电影';
+    if (name.contains('剧')) return '国产剧';
+    return '其他';
+  }
+
   static String categoryFor(int typeId) {
     for (final tab in tabs) {
       if (tab.$1 == typeId) return tab.$3;
@@ -83,7 +91,8 @@ class MaccmsCatalogService {
   }
 
   Future<CatalogPage> fetchPage({
-    required int typeId,
+    int? typeId,
+    String query = '',
     required int page,
     int pageSize = 24,
   }) async {
@@ -91,7 +100,8 @@ class MaccmsCatalogService {
       _baseUrl,
       queryParameters: <String, Object>{
         'ac': 'detail',
-        't': typeId,
+        't': ?typeId,
+        if (query.trim().isNotEmpty) 'wd': query.trim(),
         'pg': page,
         'pagesize': pageSize,
       },
@@ -122,6 +132,7 @@ class MaccmsCatalogService {
         (raw['vod_play_url'] as String?) ?? '',
       );
       final remark = (raw['vod_remark'] as String?)?.trim() ?? '';
+      final typeName = (raw['type_name'] as String?)?.trim() ?? '';
       items.add(
         CatalogEntry(
           id: 'hongniu_$id',
@@ -129,7 +140,9 @@ class MaccmsCatalogService {
           posterUrl: (raw['vod_pic'] as String?)?.trim() ?? '',
           year: raw['vod_year']?.toString().trim() ?? '',
           area: (raw['vod_area'] as String?)?.trim() ?? '',
-          category: categoryFor(typeId),
+          category: typeId != null
+              ? categoryFor(typeId)
+              : categoryForName(typeName),
           episodeLabel: remark,
           overview: (raw['vod_content'] as String?)?.trim() ?? '',
           streamUrl: playUrl,

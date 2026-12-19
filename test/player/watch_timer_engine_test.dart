@@ -156,49 +156,52 @@ void main() {
       expect(rows.map((r) => r.sessionId).toSet(), {'sess-1', 'sess-2'});
     });
 
-    test('backgrounding >= 10 minutes auto-slices and opens new UUID on resume', () {
-      var now = DateTime.utc(2026, 12, 18, 22, 0, 0);
-      var idSeq = 0;
-      final settled = <WatchSessionSlice>[];
+    test(
+      'backgrounding >= 10 minutes auto-slices and opens new UUID on resume',
+      () {
+        var now = DateTime.utc(2026, 12, 18, 22, 0, 0);
+        var idSeq = 0;
+        final settled = <WatchSessionSlice>[];
 
-      final engine = WatchTimerEngine(
-        mediaId: 'bgm_ghost',
-        mediaTitle: '攻壳机动队',
-        episodeNum: 14,
-        episodeLabel: 'EP.14',
-        rewatchCount: 2,
-        deviceType: ReelDeviceType.androidPhone,
-        clock: () => now,
-        idGenerator: () => 'bg-uuid-${++idSeq}',
-        onSliceSettled: settled.add,
-      );
+        final engine = WatchTimerEngine(
+          mediaId: 'bgm_ghost',
+          mediaTitle: '攻壳机动队',
+          episodeNum: 14,
+          episodeLabel: 'EP.14',
+          rewatchCount: 2,
+          deviceType: ReelDeviceType.androidPhone,
+          clock: () => now,
+          idGenerator: () => 'bg-uuid-${++idSeq}',
+          onSliceSettled: settled.add,
+        );
 
-      engine.updatePlaybackState(playing: true, buffering: false);
-      for (var i = 0; i < 25; i++) {
-        now = now.add(const Duration(seconds: 1));
-        engine.onTick();
-      }
+        engine.updatePlaybackState(playing: true, buffering: false);
+        for (var i = 0; i < 25; i++) {
+          now = now.add(const Duration(seconds: 1));
+          engine.onTick();
+        }
 
-      // Send app to background for 11 minutes
-      engine.onAppLifecycleChanged(AppLifecycleState.paused);
-      now = now.add(const Duration(minutes: 11));
-      final bgSlice = engine.onAppLifecycleChanged(AppLifecycleState.resumed);
+        // Send app to background for 11 minutes
+        engine.onAppLifecycleChanged(AppLifecycleState.paused);
+        now = now.add(const Duration(minutes: 11));
+        final bgSlice = engine.onAppLifecycleChanged(AppLifecycleState.resumed);
 
-      expect(bgSlice, isNotNull);
-      expect(bgSlice!.sessionId, 'bg-uuid-1');
-      expect(bgSlice.wallDurationSec, 25);
-      expect(engine.state.activeSessionId, 'bg-uuid-2');
+        expect(bgSlice, isNotNull);
+        expect(bgSlice!.sessionId, 'bg-uuid-1');
+        expect(bgSlice.wallDurationSec, 25);
+        expect(engine.state.activeSessionId, 'bg-uuid-2');
 
-      // Continue watching for 12s under the new session ID (min record = 10s)
-      for (var i = 0; i < 12; i++) {
-        now = now.add(const Duration(seconds: 1));
-        engine.onTick();
-      }
-      final tail = engine.finishAndSettle();
-      expect(tail, isNotNull);
-      expect(tail!.sessionId, 'bg-uuid-2');
-      expect(tail.wallDurationSec, 12);
-    });
+        // Continue watching for 12s under the new session ID (min record = 10s)
+        for (var i = 0; i < 12; i++) {
+          now = now.add(const Duration(seconds: 1));
+          engine.onTick();
+        }
+        final tail = engine.finishAndSettle();
+        expect(tail, isNotNull);
+        expect(tail!.sessionId, 'bg-uuid-2');
+        expect(tail.wallDurationSec, 12);
+      },
+    );
 
     test('anti-sleep detection triggers after continuous unattended playback and resets on touch', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});

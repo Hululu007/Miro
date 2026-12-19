@@ -48,7 +48,8 @@ class _WidgetTestHttpAdapter implements HttpClientAdapter {
         },
       );
     }
-    if (RegExp(r'^/api/sync/[a-f0-9]{32}/version$').hasMatch(options.uri.path)) {
+    if (RegExp(r'^/api/sync/[a-f0-9]{32}/version$')
+        .hasMatch(options.uri.path)) {
       return ResponseBody.fromString(
         jsonEncode(<String, Object?>{'version': workerVersion}),
         200,
@@ -118,246 +119,254 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('Phone Library renders toolbar, airing calendar, For You, 2:3 grid, manual log & online import', (
-    WidgetTester tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Phone Library renders toolbar, airing calendar, For You, 2:3 grid, manual log & online import',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final dio = Dio()..httpClientAdapter = _WidgetTestHttpAdapter();
+      final dio = Dio()..httpClientAdapter = _WidgetTestHttpAdapter();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          appDatabaseProvider.overrideWithValue(db),
-          reellogDioProvider.overrideWithValue(dio),
-          syncCryptoServiceProvider.overrideWithValue(
-            SyncCryptoService(pbkdf2Iterations: 500),
-          ),
-          dataExportServiceProvider.overrideWithValue(
-            DataExportService(
-              db: db,
-              directoryResolver: () async => tempExportDir,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            appDatabaseProvider.overrideWithValue(db),
+            reellogDioProvider.overrideWithValue(dio),
+            syncCryptoServiceProvider.overrideWithValue(
+              SyncCryptoService(pbkdf2Iterations: 500),
             ),
-          ),
-        ],
-        child: const ReelLogApp(),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    // Switch to Library tab (2nd icon)
-    await tester.tap(find.byKey(const Key('nav-tab-home')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-
-    // 默认落在片库发现页，切到馆藏验证旧流程
-    await tester.tap(find.byKey(const Key('library-mode-library')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-
-    expect(find.text('馆藏剧目'), findsOneWidget);
-    expect(find.byKey(const Key('library-wire-toolbar')), findsOneWidget);
-    expect(find.text('源·2'), findsOneWidget);
-    expect(find.text('WEEKLY AIRING · 本周追更日历'), findsOneWidget);
-    expect(find.byKey(const Key('library-for-you-banner')), findsOneWidget);
-    expect(find.byKey(const Key('library-poster-grid')), findsOneWidget);
-
-    // Filter by 电影 category
-    await tester.tap(find.byKey(const Key('library-cat-电影')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(find.text('✦ 1 部'), findsOneWidget);
-
-    // Reset to 全部
-    await tester.tap(find.byKey(const Key('library-cat-全部')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-
-    // Open Manual Clapperboard Log modal and write a 30m manual session
-    await tester.tap(find.byKey(const Key('library-manual-log-btn')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(find.byKey(const Key('manual-log-dialog')), findsOneWidget);
-
-    await tester.enterText(find.byKey(const Key('manual-log-minutes')), '30');
-    await tester.tap(find.byKey(const Key('manual-log-submit')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    final sessionsAfter = await db.sessionDao.getInRange();
-    expect(
-      sessionsAfter.any((s) => s.isManual && s.wallDurationSec == 1800),
-      isTrue,
-    );
-
-    // Trigger online Bangumi search & import candidate
-    await tester.enterText(
-      find.byKey(const Key('library-search-input')),
-      '星际牛仔',
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('library-online-search-btn')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    expect(find.byKey(const Key('library-online-results')), findsOneWidget);
-    expect(find.byKey(const Key('import-meta-bgm_998877')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('import-meta-bgm_998877')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-
-    final imported = await db.mediaDao.getById('bgm_998877');
-    expect(imported, isNotNull);
-    expect(imported!.title, '星际牛仔');
-
-    await unmountAndFlushDriftTimers(tester);
-  });
-
-  testWidgets('iPad Settings enables Sync Code, sets snapshot policy, syncs encrypted R2, exports JSON/CSV, and pings sources', (
-    WidgetTester tester,
-  ) async {
-    tester.view.physicalSize = const Size(1024, 768);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final dio = Dio()..httpClientAdapter = _WidgetTestHttpAdapter();
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          appDatabaseProvider.overrideWithValue(db),
-          reellogDioProvider.overrideWithValue(dio),
-          syncCryptoServiceProvider.overrideWithValue(
-            SyncCryptoService(pbkdf2Iterations: 500),
-          ),
-          dataExportServiceProvider.overrideWithValue(
-            DataExportService(
-              db: db,
-              directoryResolver: () async => tempExportDir,
+            dataExportServiceProvider.overrideWithValue(
+              DataExportService(
+                db: db,
+                directoryResolver: () async => tempExportDir,
+              ),
             ),
-          ),
-        ],
-        child: const ReelLogApp(),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    // Switch to Settings via iPad Navigation Rail
-    await tester.tap(find.byKey(const Key('rail-tab-settings')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-
-    expect(find.text('暗房设置'), findsOneWidget);
-    expect(find.byKey(const Key('settings-cloud-sync-card')), findsOneWidget);
-    expect(find.byKey(const Key('settings-sources-card')), findsOneWidget);
-
-    // Toggle cloud sync ON -> auto-generates a Sync Code + 32-char SHA-256 user_hash
-    await tester.ensureVisible(
-      find.byKey(const Key('settings-cloud-enable-toggle')),
-    );
-    await tester.tap(find.byKey(const Key('settings-cloud-enable-toggle')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    final hashText = tester.widget<Text>(
-      find.byKey(const Key('settings-user-hash-display')),
-    );
-    expect(hashText.data, isNot('未派生'));
-
-    // Clear floating SnackBar from enabling sync so it doesn't overlap lower buttons
-    ScaffoldMessenger.of(
-      tester.element(find.byKey(const Key('settings-scroll-view'))),
-    ).clearSnackBars();
-    await tester.pump();
-
-    // Switch snapshot sync policy to "始终"
-    await tester.ensureVisible(
-      find.byKey(Key('snapshot-policy-${SnapshotSyncPolicy.always.storageValue}')),
-    );
-    await tester.pump();
-    await tester.tap(
-      find.byKey(Key('snapshot-policy-${SnapshotSyncPolicy.always.storageValue}')),
-    );
-    await tester.pump();
-
-    // Trigger encrypted R2 sync -> version advances from 0 -> 2
-    await tester.ensureVisible(find.byKey(const Key('settings-cloud-sync-btn')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('settings-cloud-sync-btn')));
-    for (var i = 0; i < 4; i++) {
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+          ],
+          child: const ReelLogApp(),
+        ),
       );
-    }
-    await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    // Scroll back to top header to verify SYNC v.2 badge
-    await tester.drag(
-      find.byKey(const Key('settings-scroll-view')),
-      const Offset(0, 500),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
+      // Switch to Library tab (2nd icon)
+      await tester.tap(find.byKey(const Key('nav-tab-home')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.text('SYNC v.2'), findsOneWidget);
+      // 首页默认就是馆藏
 
-    // Clear floating SnackBar before tapping export buttons
-    ScaffoldMessenger.of(
-      tester.element(find.byKey(const Key('settings-scroll-view'))),
-    ).clearSnackBars();
-    await tester.pump();
+      expect(find.text('馆藏剧目'), findsOneWidget);
+      expect(find.byKey(const Key('library-wire-toolbar')), findsOneWidget);
+      expect(find.text('源·2'), findsOneWidget);
+      expect(find.text('WEEKLY AIRING · 本周追更日历'), findsOneWidget);
+      expect(find.byKey(const Key('library-for-you-banner')), findsOneWidget);
+      expect(find.byKey(const Key('library-poster-grid')), findsOneWidget);
 
-    // Export JSON & CSV files
-    await tester.drag(
-      find.byKey(const Key('settings-scroll-view')),
-      const Offset(0, -340),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
+      // Filter by 电影 category
+      await tester.tap(find.byKey(const Key('library-cat-电影')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.text('✦ 1 部'), findsOneWidget);
 
-    Future<void> flushIo() async {
+      // Reset to 全部
+      await tester.tap(find.byKey(const Key('library-cat-全部')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+
+      // Open Manual Clapperboard Log modal and write a 30m manual session
+      await tester.tap(find.byKey(const Key('library-manual-log-btn')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.byKey(const Key('manual-log-dialog')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('manual-log-minutes')), '30');
+      await tester.tap(find.byKey(const Key('manual-log-submit')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      final sessionsAfter = await db.sessionDao.getInRange();
+      expect(
+        sessionsAfter.any((s) => s.isManual && s.wallDurationSec == 1800),
+        isTrue,
+      );
+
+      // Trigger online Bangumi search & import candidate
+      await tester.enterText(
+        find.byKey(const Key('library-search-input')),
+        '星际牛仔',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('library-online-search-btn')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.byKey(const Key('library-online-results')), findsOneWidget);
+      expect(find.byKey(const Key('import-meta-bgm_998877')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('import-meta-bgm_998877')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+
+      final imported = await db.mediaDao.getById('bgm_998877');
+      expect(imported, isNotNull);
+      expect(imported!.title, '星际牛仔');
+
+      await unmountAndFlushDriftTimers(tester);
+    },
+  );
+
+  testWidgets(
+    'iPad Settings enables Sync Code, sets snapshot policy, syncs encrypted R2, exports JSON/CSV, and pings sources',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final dio = Dio()..httpClientAdapter = _WidgetTestHttpAdapter();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            appDatabaseProvider.overrideWithValue(db),
+            reellogDioProvider.overrideWithValue(dio),
+            syncCryptoServiceProvider.overrideWithValue(
+              SyncCryptoService(pbkdf2Iterations: 500),
+            ),
+            dataExportServiceProvider.overrideWithValue(
+              DataExportService(
+                db: db,
+                directoryResolver: () async => tempExportDir,
+              ),
+            ),
+          ],
+          child: const ReelLogApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Switch to Settings via iPad Navigation Rail
+      await tester.tap(find.byKey(const Key('rail-tab-settings')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text('暗房设置'), findsOneWidget);
+      expect(find.byKey(const Key('settings-cloud-sync-card')), findsOneWidget);
+      expect(find.byKey(const Key('settings-sources-card')), findsOneWidget);
+
+      // Toggle cloud sync ON -> auto-generates a Sync Code + 32-char SHA-256 user_hash
+      await tester.ensureVisible(
+        find.byKey(const Key('settings-cloud-enable-toggle')),
+      );
+      await tester.tap(find.byKey(const Key('settings-cloud-enable-toggle')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      final hashText = tester.widget<Text>(
+        find.byKey(const Key('settings-user-hash-display')),
+      );
+      expect(hashText.data, isNot('未派生'));
+
+      // Clear floating SnackBar from enabling sync so it doesn't overlap lower buttons
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const Key('settings-scroll-view'))),
+      ).clearSnackBars();
+      await tester.pump();
+
+      // Switch snapshot sync policy to "始终"
+      await tester.ensureVisible(
+        find.byKey(
+          Key('snapshot-policy-${SnapshotSyncPolicy.always.storageValue}'),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(
+        find.byKey(
+          Key('snapshot-policy-${SnapshotSyncPolicy.always.storageValue}'),
+        ),
+      );
+      await tester.pump();
+
+      // Trigger encrypted R2 sync -> version advances from 0 -> 2
+      await tester.ensureVisible(
+        find.byKey(const Key('settings-cloud-sync-btn')),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('settings-cloud-sync-btn')));
       for (var i = 0; i < 4; i++) {
         await tester.pump();
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
         );
       }
       await tester.pump();
-    }
 
-    await tester.tap(find.byKey(const Key('settings-export-json-btn')));
-    await flushIo();
-    ScaffoldMessenger.of(
-      tester.element(find.byKey(const Key('settings-scroll-view'))),
-    ).clearSnackBars();
-    await tester.pump();
+      // Scroll back to top header to verify SYNC v.2 badge
+      await tester.drag(
+        find.byKey(const Key('settings-scroll-view')),
+        const Offset(0, 500),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
 
-    await tester.tap(find.byKey(const Key('settings-export-csv-btn')));
-    await flushIo();
+      expect(find.text('SYNC v.2'), findsOneWidget);
 
-    final exportedFiles = tempExportDir.listSync().map((e) => e.path).toList();
-    expect(exportedFiles.any((p) => p.endsWith('.json')), isTrue);
-    expect(exportedFiles.any((p) => p.endsWith('.csv')), isTrue);
+      // Clear floating SnackBar before tapping export buttons
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const Key('settings-scroll-view'))),
+      ).clearSnackBars();
+      await tester.pump();
 
-    // Run one-click source speed test
-    await tester.ensureVisible(
-      find.byKey(const Key('settings-ping-sources-btn')),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('settings-ping-sources-btn')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+      // Export JSON & CSV files
+      await tester.drag(
+        find.byKey(const Key('settings-scroll-view')),
+        const Offset(0, -340),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
 
-    await unmountAndFlushDriftTimers(tester);
-  });
+      Future<void> flushIo() async {
+        for (var i = 0; i < 4; i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+        }
+        await tester.pump();
+      }
+
+      await tester.tap(find.byKey(const Key('settings-export-json-btn')));
+      await flushIo();
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const Key('settings-scroll-view'))),
+      ).clearSnackBars();
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('settings-export-csv-btn')));
+      await flushIo();
+
+      final exportedFiles = tempExportDir
+          .listSync()
+          .map((e) => e.path)
+          .toList();
+      expect(exportedFiles.any((p) => p.endsWith('.json')), isTrue);
+      expect(exportedFiles.any((p) => p.endsWith('.csv')), isTrue);
+
+      // Run one-click source speed test
+      await tester.ensureVisible(
+        find.byKey(const Key('settings-ping-sources-btn')),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('settings-ping-sources-btn')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      await unmountAndFlushDriftTimers(tester);
+    },
+  );
 }

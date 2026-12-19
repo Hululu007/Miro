@@ -16,10 +16,7 @@ void main() {
     final before = await (db.select(db.mediaItems)..limit(1)).getSingle();
 
     await db.mediaDao.upsertMedia(
-      MediaItemsCompanion(
-        id: Value(before.id),
-        title: const Value('改过的标题'),
-      ),
+      MediaItemsCompanion(id: Value(before.id), title: const Value('改过的标题')),
     );
 
     final after = await db.mediaDao.getById(before.id);
