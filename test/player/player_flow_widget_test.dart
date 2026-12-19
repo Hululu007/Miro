@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reellog/app/app.dart';
 import 'package:reellog/core/theme/reel_theme.dart';
-import 'package:reellog/core/theme/theme_controller.dart';
 import 'package:reellog/features/home/presentation/home_screen.dart';
 import 'package:reellog/core/theme/theme_controller.dart';
 import 'package:reellog/data/db/app_database.dart';
