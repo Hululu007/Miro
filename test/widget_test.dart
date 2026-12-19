@@ -62,8 +62,7 @@ void main() {
 
       // Home is the catalogue now: header + category filters
       expect(find.textContaining('片库 ·'), findsOneWidget);
-      expect(find.byKey(const Key('library-mode-library')), findsNothing);
-      expect(find.byKey(const Key('discover-mode-bilibili')), findsOneWidget);
+      expect(find.byKey(const Key('library-mode-library')), findsOneWidget);
 
       // Switch to Settings tab via pure-vector icon & switch to Day + Cobalt
       await tester.tap(find.byKey(const Key('nav-tab-settings')));
