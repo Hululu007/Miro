@@ -18,6 +18,7 @@ import '../../reviews/presentation/widgets/ticket_composer_dialog.dart';
 import '../../sources/models/source_models.dart';
 import '../../sources/presentation/webview_sniffer_screen.dart';
 import '../../sync/providers/sync_providers.dart';
+import '../providers/category_providers.dart';
 import '../services/metadata_models.dart';
 import '../services/metadata_preferences.dart';
 import 'widgets/manual_log_dialog.dart';
@@ -175,7 +176,11 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
           .toCompanion(false)
           .copyWith(
             title: Value(resolved.title),
-            posterUrl: Value(resolved.posterUrl ?? item.posterUrl),
+            posterUrl: Value(() {
+              final p = (resolved.posterUrl ?? '').trim();
+              if (p.isEmpty) return item.posterUrl;
+              return p.startsWith('//') ? 'https:$p' : p;
+            }()),
             totalEpisodes: Value(
               resolved.totalEpisodes > 0
                   ? resolved.totalEpisodes
@@ -293,11 +298,20 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
       streamUrl = sniffed?.trim() ?? '';
       if (streamUrl.isEmpty) return;
     }
+    var episodeIndex = item.currentEpisode - 1;
+    if (episodeIndex < 0 || episodeIndex >= hit.episodes.length) {
+      episodeIndex = 0;
+    }
+    if (hit.episodes.isNotEmpty) {
+      streamUrl = hit.episodes[episodeIndex].streamUrl;
+    }
     await ReelPlaybackLauncher.launch(
       context: context,
       ref: ref,
       item: item,
       initialStreamUrl: streamUrl,
+      initialEpisodes: hit.episodes,
+      initialEpisodeIndex: episodeIndex,
     );
   }
 
@@ -310,12 +324,10 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
     final posterCtrl = TextEditingController(text: item.posterUrl ?? '');
     final urlCtrl = TextEditingController(text: meta.externalUrl);
     var category = item.category;
-    final categories = const <String>[
-      MediaCategories.animeJp,
-      MediaCategories.animeUs,
-      MediaCategories.dramaCn,
-      MediaCategories.movie,
-    ];
+    var categories = ref.read(mediaCategoriesProvider);
+    if (!categories.contains(category)) {
+      categories = <String>[...categories, category];
+    }
 
     final saved = await showDialog<bool>(
       context: context,
@@ -337,6 +349,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
                     decoration: const InputDecoration(labelText: '片名'),
                   ),
                   DropdownButtonFormField<String>(
+                    key: ValueKey('media-edit-category-$category'),
                     initialValue: category,
                     decoration: const InputDecoration(labelText: '分区'),
                     items: categories
@@ -350,6 +363,134 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
                     onChanged: (v) {
                       if (v != null) setDialogState(() => category = v);
                     },
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      key: const Key('media-edit-manage-categories'),
+                      onPressed: () async {
+                        final ctrl = TextEditingController();
+                        final added = await showDialog<String>(
+                          context: dialogContext,
+                          builder: (dctx) => StatefulBuilder(
+                            builder: (dctx, setManage) {
+                              final custom = ref.watch(
+                                customCategoriesProvider,
+                              );
+                              return AlertDialog(
+                                backgroundColor: dctx.reelPalette.surface,
+                                title: const Text('新增 / 管理分区'),
+                                content: SizedBox(
+                                  width: 320,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: <Widget>[
+                                      TextField(
+                                        key: const Key('new-category-input'),
+                                        controller: ctrl,
+                                        autofocus: true,
+                                        decoration: const InputDecoration(
+                                          hintText: '例如：纪录片 / 韩剧 / 综艺',
+                                        ),
+                                      ),
+                                      if (custom.isNotEmpty) ...<Widget>[
+                                        const SizedBox(height: 12),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          children: custom
+                                              .map(
+                                                (c) => Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 4,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    border: Border.all(
+                                                      color: dctx
+                                                          .reelPalette
+                                                          .borderStrong,
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: <Widget>[
+                                                      Text(c),
+                                                      const SizedBox(width: 4),
+                                                      GestureDetector(
+                                                        key: Key(
+                                                          'delete-category-$c',
+                                                        ),
+                                                        onTap: () async {
+                                                          await ref
+                                                              .read(
+                                                                customCategoriesProvider
+                                                                    .notifier,
+                                                              )
+                                                              .remove(c);
+                                                          if (dctx.mounted) {
+                                                            setManage(() {});
+                                                          }
+                                                        },
+                                                        child: Text(
+                                                          '✕',
+                                                          style: TextStyle(
+                                                            fontSize: 10,
+                                                            color: dctx
+                                                                .reelPalette
+                                                                .accent,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              )
+                                              .toList(growable: false),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                actions: <Widget>[
+                                  TextButton(
+                                    onPressed: () => Navigator.of(dctx).pop(),
+                                    child: const Text('取消'),
+                                  ),
+                                  TextButton(
+                                    key: const Key('new-category-save'),
+                                    onPressed: () =>
+                                        Navigator.of(dctx).pop(ctrl.text),
+                                    child: const Text('保存'),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        );
+                        ctrl.dispose();
+                        if (added == null) return;
+                        await ref
+                            .read(customCategoriesProvider.notifier)
+                            .add(added);
+                        if (!mounted) return;
+                        setDialogState(() {
+                          categories = ref.read(mediaCategoriesProvider);
+                          if (!categories.contains(category)) {
+                            categories = <String>[...categories, category];
+                          }
+                          final name = added.trim();
+                          if (name.isNotEmpty && name != '全部') {
+                            category = name;
+                          }
+                        });
+                      },
+                      child: const Text('＋ 新增 / 管理分区'),
+                    ),
                   ),
                   TextField(
                     controller: yearCtrl,

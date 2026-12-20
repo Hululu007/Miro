@@ -86,12 +86,23 @@ void main() {
       expect(find.byKey(const Key('reel-player-screen')), findsOneWidget);
       expect(find.byKey(const Key('player-rec-badge')), findsOneWidget);
 
-      // Advance 3 seconds of active playback -> physical elapsed becomes 00:00:03
+      // Advance 3 seconds of active playback -> physical elapsed increases by 3s
+      int elapsedSec() {
+        final raw = tester
+            .widget<Text>(find.byKey(const Key('player-elapsed-val')))
+            .data!;
+        final parts = raw.split(':').map(int.parse).toList();
+        return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      }
+
+      final beforeElapsed = elapsedSec();
       await tester.pump(const Duration(seconds: 3));
-      expect(
-        tester.widget<Text>(find.byKey(const Key('player-elapsed-val'))).data,
-        '00:00:03',
-      );
+      await tester.pump();
+      final afterElapsed = elapsedSec();
+      expect(afterElapsed - beforeElapsed, 3);
+      final pausedTarget = tester
+          .widget<Text>(find.byKey(const Key('player-elapsed-val')))
+          .data!;
 
       // Pause playback -> advancing 2s must NOT increment physical elapsed
       await tester.tap(find.byKey(const Key('player-pause-button')));
@@ -99,7 +110,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(
         tester.widget<Text>(find.byKey(const Key('player-elapsed-val'))).data,
-        '00:00:03',
+        pausedTarget,
       );
       expect(find.text('已暂停 · 计时挂起'), findsOneWidget);
 

@@ -55,6 +55,36 @@ Future<void> openCatalogEntry(
   if (!hasData) await dao.deleteCascade(entry.id);
 }
 
+/// 长按馆藏卡片：按指定分区/状态收入影库
+Future<void> importCatalogEntry(
+  WidgetRef ref,
+  CatalogEntry entry,
+  MediaStatus status,
+  String category,
+) async {
+  final dao = ref.read(mediaDaoProvider);
+  if (await dao.getById(entry.id) != null) return;
+  final meta = MediaMeta(
+    year: entry.year,
+    overview: entry.overview,
+    epLabel: entry.episodeLabel,
+    playbillTag: entry.episodeLabel.isEmpty ? null : entry.episodeLabel,
+    emblemId: ReelEmblems.forSeed(entry.title).id,
+  );
+  await dao.upsertMedia(
+    MediaItemsCompanion.insert(
+      id: entry.id,
+      title: entry.title,
+      category: category,
+      posterUrl: Value(entry.posterUrl.isEmpty ? null : entry.posterUrl),
+      status: Value(status.dbValue),
+      totalEpisodes: Value(_parseEpisodes(entry.episodeLabel)),
+      metaJson: Value(meta.toJsonString()),
+      updatedAt: DateTime.now().toUtc(),
+    ),
+  );
+}
+
 /// 清掉上一版误把片库批量写成“想看”的临时数据（只清整批、无观看/影评/笔记的记录）。
 Future<void> cleanupSeededCatalog(WidgetRef ref) async {
   final db = ref.read(appDatabaseProvider);

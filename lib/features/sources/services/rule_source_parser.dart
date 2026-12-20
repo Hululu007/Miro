@@ -286,17 +286,23 @@ class RuleSourceParser {
           (item[epField] ?? item['episode'])?.toString().trim() ?? '正片';
 
       final extracted = _extractPlayableOrPageUrl(rawUrlVal, baseUrl);
+      final episodes = _extractEpisodes(rawUrlVal);
       results.add(
         SourceSearchResult(
           sourceId: source.sourceId,
           sourceName: source.name,
           sourceType: VideoSourceType.ruleJson,
           title: title,
-          episodeLabel: epLabel.isEmpty ? '正片' : epLabel,
-          streamUrl: extracted.streamUrl,
+          episodeLabel: episodes.isNotEmpty
+              ? episodes.first.label
+              : (epLabel.isEmpty ? '正片' : epLabel),
+          streamUrl:
+              extracted.streamUrl ??
+              (episodes.isNotEmpty ? episodes.first.streamUrl : null),
           pageUrl: extracted.pageUrl,
           headers: headers,
           latencyMs: latencyMs,
+          episodes: episodes,
         ),
       );
     }
@@ -1097,6 +1103,32 @@ class RuleSourceParser {
       }
     }
     return current is List ? current : const <dynamic>[];
+  }
+
+  /// 把 MacCMS `第01集$https://...#第02集$https://...` 拆成剧集列表
+  static List<SourceEpisode> _extractEpisodes(String rawValue) {
+    if (!rawValue.contains('#')) return const <SourceEpisode>[];
+    final out = <SourceEpisode>[];
+    final parts = rawValue.split('#');
+    for (var i = 0; i < parts.length; i++) {
+      final seg = parts[i].trim();
+      if (seg.isEmpty) continue;
+      String label = '';
+      String url = seg;
+      final dollar = seg.lastIndexOf(r'$');
+      if (dollar >= 0) {
+        label = seg.substring(0, dollar).trim();
+        url = seg.substring(dollar + 1).trim();
+      }
+      if (!StreamUrlSniffer.isMediaStreamUrl(url)) continue;
+      out.add(
+        SourceEpisode(
+          label: label.isEmpty ? '第${i + 1}集' : label,
+          streamUrl: url,
+        ),
+      );
+    }
+    return out.length > 1 ? out : const <SourceEpisode>[];
   }
 
   static ({String? streamUrl, String? pageUrl}) _extractPlayableOrPageUrl(

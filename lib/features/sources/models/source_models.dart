@@ -15,6 +15,7 @@ class SourceSearchResult {
     this.pageUrl,
     this.headers = const <String, String>{},
     this.latencyMs,
+    this.episodes = const <SourceEpisode>[],
   });
 
   final String sourceId;
@@ -33,6 +34,9 @@ class SourceSearchResult {
   final Map<String, String> headers;
 
   final int? latencyMs;
+
+  /// 多集源拆出的剧集直链列表（MacCMS vod_play_url 等）
+  final List<SourceEpisode> episodes;
 
   bool get isDirectPlayable =>
       streamUrl != null && streamUrl!.trim().isNotEmpty;
@@ -72,4 +76,13 @@ class WebDavEntry {
   final String url;
   final bool isDirectory;
   final int? sizeBytes;
+}
+
+/// 单集播放信息
+@immutable
+class SourceEpisode {
+  const SourceEpisode({required this.label, required this.streamUrl});
+
+  final String label;
+  final String streamUrl;
 }

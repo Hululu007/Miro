@@ -19,6 +19,7 @@ import '../../../data/db/app_database.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/db_enums.dart';
 import '../../../data/db/models/media_meta.dart';
+import '../../sources/models/source_models.dart';
 import '../../sources/presentation/webview_sniffer_screen.dart';
 import '../../sync/providers/sync_providers.dart';
 import '../engine/reel_media_engine.dart';
@@ -60,6 +61,8 @@ class ReelPlayerScreen extends ConsumerStatefulWidget {
     required this.takeCount,
     required this.launchTime,
     this.initialStreamUrl,
+    this.initialEpisodes = const <SourceEpisode>[],
+    this.initialEpisodeIndex = 0,
     this.sliceIdleThreshold = const Duration(minutes: 10),
     this.sleepDetectionThreshold = const Duration(minutes: 150),
   });
@@ -68,6 +71,8 @@ class ReelPlayerScreen extends ConsumerStatefulWidget {
   final int takeCount;
   final DateTime launchTime;
   final String? initialStreamUrl;
+  final List<SourceEpisode> initialEpisodes;
+  final int initialEpisodeIndex;
   final Duration sliceIdleThreshold;
   final Duration sleepDetectionThreshold;
 
@@ -93,6 +98,8 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
   List<VideoSource> _sources = const <VideoSource>[];
   String? _activeSourceId;
   String _activeSourceName = 'OPEN-SOURCE STREAM · MPV CORE';
+  List<SourceEpisode> _episodes = const <SourceEpisode>[];
+  int _episodeIndex = 0;
 
   bool _recBlinkOn = true;
   bool _shutterFlashVisible = false;
@@ -166,9 +173,35 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
       }
     } catch (_) {}
 
-    final url = widget.initialStreamUrl;
-    if (url != null && url.trim().isNotEmpty) {
-      await _engine.openStream(url.trim(), startAt: startPos, autoPlay: true);
+    var url = widget.initialStreamUrl?.trim() ?? '';
+    if (widget.initialEpisodes.isNotEmpty) {
+      _episodes = widget.initialEpisodes;
+      final idx = widget.initialEpisodeIndex;
+      _episodeIndex = (idx >= 0 && idx < _episodes.length) ? idx : 0;
+    }
+
+    // 继续观看没有带直链：自动按片名找一个可直接播放的源
+    if (url.isEmpty) {
+      final hit = await _resolveAutoSource();
+      if (hit != null && mounted) {
+        if (hit.episodes.isNotEmpty) {
+          _episodes = hit.episodes;
+          var idx = widget.mediaItem.currentEpisode - 1;
+          if (idx < 0 || idx >= _episodes.length) idx = 0;
+          _episodeIndex = idx;
+          url = _episodes[idx].streamUrl;
+        } else {
+          url = hit.streamUrl?.trim() ?? '';
+        }
+        setState(() {
+          _activeSourceId = hit.sourceId;
+          _activeSourceName = hit.sourceName;
+        });
+      }
+    }
+
+    if (url.isNotEmpty) {
+      await _engine.openStream(url, startAt: startPos, autoPlay: true);
     } else {
       await _engine.startPreviewMode(
         startAt: startPos,
@@ -176,6 +209,95 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
         autoPlay: true,
       );
     }
+  }
+
+  /// 按片名自动找一条能直接起播的源（优先标题完全一致的直链/多集源）
+  Future<SourceSearchResult?> _resolveAutoSource() async {
+    try {
+      final hits = await ref
+          .read(sourceAggregatorProvider)
+          .searchAllEnabled(widget.mediaItem.title);
+      final playable = hits
+          .where((h) => h.isDirectPlayable || h.episodes.isNotEmpty)
+          .toList(growable: false);
+      if (playable.isEmpty) return null;
+      final exact = playable.where(
+        (h) => h.title.trim() == widget.mediaItem.title.trim(),
+      );
+      return exact.isNotEmpty ? exact.first : playable.first;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _openEpisodePicker() async {
+    _onUserTouch();
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: context.reelPalette.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                '选集 · ${_episodes.length} 集',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: ctx.reelPalette.bronze,
+                ),
+              ),
+            ),
+            ...List<Widget>.generate(
+              _episodes.length,
+              (i) => ListTile(
+                dense: true,
+                selected: i == _episodeIndex,
+                title: Text(
+                  _episodes[i].label,
+                  style: TextStyle(
+                    color: i == _episodeIndex
+                        ? ctx.reelPalette.accent
+                        : ctx.reelPalette.text,
+                    fontWeight: i == _episodeIndex
+                        ? FontWeight.w700
+                        : FontWeight.w400,
+                  ),
+                ),
+                onTap: () => Navigator.of(ctx).pop(i),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || picked == _episodeIndex || !mounted) return;
+    final ep = _episodes[picked];
+    setState(() => _episodeIndex = picked);
+    await _engine.openStream(
+      ep.streamUrl,
+      startAt: Duration.zero,
+      autoPlay: true,
+    );
+    final dao = ref.read(mediaDaoProvider);
+    final item = await dao.getById(widget.mediaItem.id);
+    if (item != null) {
+      await dao.upsertMedia(
+        item
+            .toCompanion(false)
+            .copyWith(
+              currentEpisode: Value(picked + 1),
+              currentEpTitle: Value(ep.label),
+              status: Value(MediaStatus.watching.dbValue),
+              updatedAt: Value(DateTime.now().toUtc()),
+            ),
+      );
+    }
+    if (mounted) _showBanner('已切到 ${ep.label}');
   }
 
   Duration _resolveFallbackDuration() {
@@ -1351,6 +1473,31 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
                               ),
                             ),
                           ),
+                          if (_episodes.length > 1)
+                            GestureDetector(
+                              key: const Key('player-episode-button'),
+                              onTap: _openEpisodePicker,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: _paper.withValues(alpha: 0.6),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  '选集 · ${_episodes[_episodeIndex].label}',
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11,
+                                    color: _paper,
+                                  ),
+                                ),
+                              ),
+                            ),
                           GestureDetector(
                             key: const Key('player-speed-button'),
                             onTap: _cycleSpeed,

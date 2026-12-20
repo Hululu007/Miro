@@ -21,6 +21,7 @@ import '../../player/presentation/reel_playback_launcher.dart';
 import '../../sources/models/source_models.dart';
 import '../../sources/presentation/webview_sniffer_screen.dart';
 import '../../sync/providers/sync_providers.dart';
+import '../providers/category_providers.dart';
 import '../providers/library_providers.dart';
 import '../services/catalog_seed.dart';
 import '../services/maccms_catalog_service.dart';
@@ -131,6 +132,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     } catch (_) {}
   }
 
+  Future<void> _importCatalogItem(CatalogEntry entry) async {
+    final choice = await _pickCategoryAndStatus(entry.title, entry.category);
+    if (choice == null) return;
+    await importCatalogEntry(ref, entry, choice.status, choice.category);
+    if (mounted) {
+      _showPrintToast(
+        '已收入影库 ·《${entry.title}》${choice.status.label} · ${choice.category}',
+      );
+    }
+  }
+
   Future<void> _openCatalogItem(CatalogEntry entry) async {
     await openCatalogEntry(context, ref, entry);
   }
@@ -190,7 +202,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
   }
 
-  Future<void> _importMetadataCandidate(MetadataCandidate candidate) async {
+  Future<void> _importMetadataCandidate(
+    MetadataCandidate candidate, {
+    String? categoryOverride,
+    MediaStatus status = MediaStatus.wishlist,
+  }) async {
     var resolved = candidate;
     try {
       if (candidate.provider == MetadataProviderType.douban) {
@@ -203,9 +219,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             .fetchBilibiliDetail(candidate);
       }
     } catch (_) {}
-    await ref
-        .read(mediaDaoProvider)
-        .upsertMedia(resolved.toMediaCompanion(status: MediaStatus.wishlist));
+    final poster = (resolved.posterUrl ?? '').trim();
+    final fixedPoster = poster.isEmpty
+        ? null
+        : (poster.startsWith('//') ? 'https:$poster' : poster);
+    var companion = resolved.toMediaCompanion(status: status);
+    companion = companion.copyWith(
+      posterUrl: Value(fixedPoster),
+      category: Value(categoryOverride ?? resolved.category),
+    );
+    await ref.read(mediaDaoProvider).upsertMedia(companion);
     unawaited(
       ref
           .read(cloudSyncControllerProvider.notifier)
@@ -214,6 +237,145 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (mounted) {
       _showPrintToast('已将《${candidate.title}》收入私人影库');
     }
+  }
+
+  Future<void> _importMetadataCandidateWithChoice(
+    MetadataCandidate candidate,
+  ) async {
+    final choice = await _pickCategoryAndStatus(
+      candidate.title,
+      candidate.category,
+    );
+    if (choice == null) return;
+    await _importMetadataCandidate(
+      candidate,
+      categoryOverride: choice.category,
+      status: choice.status,
+    );
+  }
+
+  Future<({String category, MediaStatus status})?> _pickCategoryAndStatus(
+    String title,
+    String defaultCategory,
+  ) async {
+    final allCats = ref.read(mediaCategoriesProvider);
+    var pickedCat = allCats.contains(defaultCategory)
+        ? defaultCategory
+        : allCats.first;
+    final pickedStatus = await showModalBottomSheet<MediaStatus>(
+      context: context,
+      backgroundColor: context.reelPalette.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final palette = ctx.reelPalette;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    '收入影库 · $title',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: palette.bronze,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '分区',
+                    style: TextStyle(fontSize: 11, color: palette.textMuted),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: allCats
+                        .map(
+                          (c) => GestureDetector(
+                            key: Key('import-cat-$c'),
+                            onTap: () => setSheet(() => pickedCat = c),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: pickedCat == c
+                                    ? palette.accent
+                                    : Colors.transparent,
+                                border: Border.all(
+                                  color: pickedCat == c
+                                      ? palette.accent
+                                      : palette.borderStrong,
+                                ),
+                              ),
+                              child: Text(
+                                c,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: palette.text,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(growable: false),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '标记为',
+                    style: TextStyle(fontSize: 11, color: palette.textMuted),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: MediaStatus.values
+                        .where(
+                          (st) =>
+                              st == MediaStatus.wishlist ||
+                              st == MediaStatus.watching ||
+                              st == MediaStatus.completed,
+                        )
+                        .map(
+                          (st) => GestureDetector(
+                            key: Key('import-status-${st.dbValue}'),
+                            onTap: () => Navigator.of(ctx).pop(st),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: palette.accent),
+                              ),
+                              child: Text(
+                                st.label,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.text,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(growable: false),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (pickedStatus == null) return null;
+    return (category: pickedCat, status: pickedStatus);
   }
 
   Future<void> _playRecommendation(LibraryRecommendation rec) async {
@@ -288,11 +450,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       target = (await ref.read(mediaDaoProvider).getById(id))!;
     }
     if (!mounted) return;
+    var epIndex = target.currentEpisode - 1;
+    if (epIndex < 0 || epIndex >= hit.episodes.length) epIndex = 0;
+    final streamUrl = hit.episodes.isNotEmpty
+        ? hit.episodes[epIndex].streamUrl
+        : hit.streamUrl;
     await ReelPlaybackLauncher.launch(
       context: context,
       ref: ref,
       item: target,
-      initialStreamUrl: hit.streamUrl,
+      initialStreamUrl: streamUrl,
+      initialEpisodes: hit.episodes,
+      initialEpisodeIndex: epIndex,
     );
   }
 
@@ -503,6 +672,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       (_, next) => _onQueryChanged(next),
     );
     final selectedCat = ref.watch(libraryCategoryProvider);
+    final filterCategories = <String>[
+      '全部',
+      ...ref.watch(mediaCategoriesProvider),
+    ];
     final query = ref.watch(libraryQueryProvider);
     final allMedia =
         ref.watch(allLibraryMediaProvider).value ?? const <MediaItem>[];
@@ -824,6 +997,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     onClose: () =>
                         ref.read(libraryOnlineSearchProvider.notifier).clear(),
                     onImportMetadata: _importMetadataCandidate,
+                    onLongPressMetadata: _importMetadataCandidateWithChoice,
                     onPlaySourceHit: (hit) => _playSourceHit(hit, allMedia),
                     onSniffSourceHit: (hit) => _sniffSourceHit(hit, allMedia),
                   ),
@@ -928,10 +1102,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   height: 30,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    itemCount: libraryFilterCategories.length,
+                    itemCount: filterCategories.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 6),
                     itemBuilder: (context, idx) {
-                      final cat = libraryFilterCategories[idx];
+                      final cat = filterCategories[idx];
                       final active = cat == selectedCat;
                       return GestureDetector(
                         key: Key('library-cat-$cat'),
@@ -1204,6 +1378,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     entry: entry,
                     applyPrintFilter: appearance.posterPrintFilter,
                     onTap: () => _openCatalogItem(entry),
+                    onLongPress: () => _importCatalogItem(entry),
                   );
                 }, childCount: filteredMedia.length + catalogItems.length),
               ),
@@ -1441,11 +1616,13 @@ class _CatalogPosterCard extends StatelessWidget {
     required this.entry,
     required this.applyPrintFilter,
     required this.onTap,
+    this.onLongPress,
   });
 
   final CatalogEntry entry;
   final bool applyPrintFilter;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -1453,6 +1630,7 @@ class _CatalogPosterCard extends StatelessWidget {
     return GestureDetector(
       key: Key('library-catalog-${entry.id}'),
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

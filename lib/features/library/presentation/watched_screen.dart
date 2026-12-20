@@ -11,6 +11,7 @@ import '../../../data/db/app_database.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/db_enums.dart';
 import '../../../data/db/models/media_meta.dart';
+import '../providers/category_providers.dart';
 import 'media_detail_screen.dart';
 
 /// 「看过」档案：放映过的影片，可按分区 / 标签筛选，点开进详情
@@ -96,12 +97,12 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
                 }
               }
               final media = mediaSnap.data ?? const <MediaItem>[];
-              var watched = media.where((m) => (totals[m.id] ?? 0) > 0).toList()
-                ..sort(
-                  (a, b) => (lastAt[b.id] ?? DateTime(1970)).compareTo(
-                    lastAt[a.id] ?? DateTime(1970),
-                  ),
-                );
+              bool isWatched(MediaItem m) =>
+                  (totals[m.id] ?? 0) > 0 ||
+                  MediaStatus.fromDb(m.status) == MediaStatus.completed;
+              DateTime seenAt(MediaItem m) => lastAt[m.id] ?? m.updatedAt;
+              var watched = media.where(isWatched).toList()
+                ..sort((a, b) => seenAt(b).compareTo(seenAt(a)));
               final allTags = <String>{
                 for (final m in watched) ...MediaMeta.parse(m.metaJson).tags,
               }.toList()..sort();
@@ -145,7 +146,7 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
                     children: <Widget>[
                       Expanded(
                         child: Text(
-                          '我看过的',
+                          '帷幕之下',
                           style: TextStyle(
                             fontFamily: 'serif',
                             fontSize: 22,
@@ -169,13 +170,7 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children:
-                          <String>[
-                                '全部',
-                                MediaCategories.animeJp,
-                                MediaCategories.animeUs,
-                                MediaCategories.dramaCn,
-                                MediaCategories.movie,
-                              ]
+                          <String>['全部', ...ref.watch(mediaCategoriesProvider)]
                               .map(
                                 (c) => Padding(
                                   padding: const EdgeInsets.only(right: 6),
@@ -264,7 +259,7 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
                       ),
                       child: Text(
                         sessions.isEmpty
-                            ? '还没有看过的影片。放映满 10 秒或补录时间后会出现在这里；也可以先去影库的「发现好片」挑一部。'
+                            ? '还没有看过的影片。放映满 10 秒、补录时间，或在详情里把作品标成「看完」后会出现在这里；也可以先去馆藏的「发现好片」挑一部。'
                             : '当前筛选下没有影片。',
                         style: TextStyle(color: palette.textMuted, height: 1.6),
                       ),

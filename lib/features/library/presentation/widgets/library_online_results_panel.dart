@@ -14,6 +14,7 @@ class LibraryOnlineResultsPanel extends StatelessWidget {
     required this.existingMediaIds,
     required this.onClose,
     required this.onImportMetadata,
+    this.onLongPressMetadata,
     required this.onPlaySourceHit,
     required this.onSniffSourceHit,
   });
@@ -22,6 +23,7 @@ class LibraryOnlineResultsPanel extends StatelessWidget {
   final Set<String> existingMediaIds;
   final VoidCallback onClose;
   final ValueChanged<MetadataCandidate> onImportMetadata;
+  final ValueChanged<MetadataCandidate>? onLongPressMetadata;
   final ValueChanged<SourceSearchResult> onPlaySourceHit;
   final ValueChanged<SourceSearchResult> onSniffSourceHit;
 
@@ -138,93 +140,99 @@ class LibraryOnlineResultsPanel extends StatelessWidget {
             else
               ...state.metadataHits.take(5).map((item) {
                 final imported = existingMediaIds.contains(item.externalId);
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceAlt,
-                    border: Border.all(color: palette.line),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
-                        ),
-                        color: palette.accent,
-                        child: Text(
-                          item.provider.badge,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFEAE5DA),
+                return GestureDetector(
+                  key: Key('meta-candidate-${item.externalId}'),
+                  onLongPress: imported
+                      ? null
+                      : () => onLongPressMetadata?.call(item),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.surfaceAlt,
+                      border: Border.all(color: palette.line),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          color: palette.accent,
+                          child: Text(
+                            item.provider.badge,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFEAE5DA),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'serif',
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: palette.text,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'serif',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.text,
+                                ),
+                              ),
+                              Text(
+                                '${item.category}${item.year.isNotEmpty ? ' · ${item.year}' : ''}'
+                                '${item.rating != null ? ' · ★${item.rating!.toStringAsFixed(1)}' : ''}',
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 9.5,
+                                  color: palette.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          key: Key('import-meta-${item.externalId}'),
+                          onTap: imported ? null : () => onImportMetadata(item),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: imported ? palette.bg : palette.accent,
+                              border: Border.all(
+                                color: imported
+                                    ? palette.borderStrong
+                                    : palette.accent,
                               ),
                             ),
-                            Text(
-                              '${item.category}${item.year.isNotEmpty ? ' · ${item.year}' : ''}'
-                              '${item.rating != null ? ' · ★${item.rating!.toStringAsFixed(1)}' : ''}',
+                            child: Text(
+                              imported ? '已在影库' : '+ 收入影库',
                               style: TextStyle(
                                 fontFamily: 'monospace',
                                 fontSize: 9.5,
-                                color: palette.textMuted,
+                                fontWeight: FontWeight.w700,
+                                color: imported
+                                    ? palette.textMuted
+                                    : const Color(0xFFEAE5DA),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        key: Key('import-meta-${item.externalId}'),
-                        onTap: imported ? null : () => onImportMetadata(item),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: imported ? palette.bg : palette.accent,
-                            border: Border.all(
-                              color: imported
-                                  ? palette.borderStrong
-                                  : palette.accent,
-                            ),
-                          ),
-                          child: Text(
-                            imported ? '已在影库' : '+ 收入影库',
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: imported
-                                  ? palette.textMuted
-                                  : const Color(0xFFEAE5DA),
-                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               }),

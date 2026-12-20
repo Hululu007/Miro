@@ -10,6 +10,7 @@ import '../../../core/widgets/reel_star.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/db/db_provider.dart';
 import '../../../data/db/models/media_meta.dart';
+import '../../sources/models/source_models.dart';
 import '../../sync/providers/sync_providers.dart';
 import 'action_clapper_overlay.dart';
 import 'reel_player_screen.dart';
@@ -23,6 +24,8 @@ class ReelPlaybackLauncher {
     required WidgetRef ref,
     required MediaItem item,
     String? initialStreamUrl,
+    List<SourceEpisode> initialEpisodes = const <SourceEpisode>[],
+    int initialEpisodeIndex = 0,
   }) async {
     if (ActionClapperOverlay.isShowing) return null;
 
@@ -61,6 +64,8 @@ class ReelPlaybackLauncher {
               takeCount: takeCount,
               launchTime: launchTime,
               initialStreamUrl: initialStreamUrl,
+              initialEpisodes: initialEpisodes,
+              initialEpisodeIndex: initialEpisodeIndex,
             ),
           ),
         );

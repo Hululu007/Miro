@@ -120,6 +120,7 @@ class SourceAggregatorService {
       pageUrl: hit.pageUrl,
       headers: hit.headers,
       latencyMs: hit.latencyMs,
+      episodes: hit.episodes,
     );
   }
 
