@@ -165,16 +165,22 @@ void main() {
       expect(find.byKey(const Key('library-for-you-banner')), findsOneWidget);
       expect(find.byKey(const Key('library-poster-grid')), findsOneWidget);
 
-      // Filter by 电影 category
+      // Filter by 电影 category via the filter icon sheet
+      await tester.tap(find.byKey(const Key('library-filter-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.byKey(const Key('library-cat-电影')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(find.text('✦ 1 部'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byKey(const Key('library-poster-grid')), findsOneWidget);
 
       // Reset to 全部
+      await tester.tap(find.byKey(const Key('library-filter-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.byKey(const Key('library-cat-全部')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 200));
 
       // Open Manual Clapperboard Log modal and write a 30m manual session
       await tester.tap(find.byKey(const Key('library-manual-log-btn')));

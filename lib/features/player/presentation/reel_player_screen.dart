@@ -178,9 +178,26 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
       _episodes = widget.initialEpisodes;
       final idx = widget.initialEpisodeIndex;
       _episodeIndex = (idx >= 0 && idx < _episodes.length) ? idx : 0;
+    } else if (_meta.episodes.isNotEmpty) {
+      _episodes = _meta.episodes
+          .map((e) => SourceEpisode(label: e.label, streamUrl: e.url))
+          .toList(growable: false);
     }
 
-    // 继续观看没有带直链：自动按片名找一个可直接播放的源
+    // 继续观看没有带直链：优先用上次看过的源与分集直链，没有再按片名现找
+    if (url.isEmpty) {
+      if (_episodes.isNotEmpty) {
+        var idx = widget.mediaItem.currentEpisode - 1;
+        if (idx < 0 || idx >= _episodes.length) idx = 0;
+        _episodeIndex = idx;
+        url = _episodes[idx].streamUrl;
+        final meta = _meta;
+        _activeSourceId = meta.sourceId;
+        if (meta.sourceName != null && meta.sourceName!.isNotEmpty) {
+          _activeSourceName = meta.sourceName!;
+        }
+      }
+    }
     if (url.isEmpty) {
       final hit = await _resolveAutoSource();
       if (hit != null && mounted) {
@@ -197,6 +214,41 @@ class _ReelPlayerScreenState extends ConsumerState<ReelPlayerScreen>
           _activeSourceId = hit.sourceId;
           _activeSourceName = hit.sourceName;
         });
+        // 记住这次找到的源，下次继续观看直接复用
+        final savedMeta = _meta.copyWith(
+          sourceId: hit.sourceId,
+          sourceName: hit.sourceName,
+          episodes: hit.episodes.isNotEmpty
+              ? hit.episodes
+                    .map((e) => MediaEpisode(label: e.label, url: e.streamUrl))
+                    .toList(growable: false)
+              : <MediaEpisode>[
+                  MediaEpisode(
+                    label: hit.episodeLabel,
+                    url: hit.streamUrl?.trim() ?? '',
+                  ),
+                ],
+        );
+        unawaited(
+          ref
+              .read(mediaDaoProvider)
+              .upsertMedia(
+                widget.mediaItem
+                    .toCompanion(false)
+                    .copyWith(
+                      metaJson: Value(savedMeta.toJsonString()),
+                      currentEpisode: Value(
+                        _episodes.isNotEmpty ? _episodeIndex + 1 : 1,
+                      ),
+                      currentEpTitle: Value(
+                        hit.episodes.isNotEmpty
+                            ? hit.episodes[_episodeIndex].label
+                            : widget.mediaItem.currentEpTitle,
+                      ),
+                      updatedAt: Value(DateTime.now().toUtc()),
+                    ),
+              ),
+        );
       }
     }
 

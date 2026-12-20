@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../library/providers/library_layout_provider.dart';
 import '../../../app/reel_shell.dart';
 import '../../../core/constants/reel_emblems.dart';
 import '../../../core/theme/reel_palette.dart';
@@ -500,6 +501,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: '开启后停留场记板，需手动点击/下滑打板条才合板入画',
             value: appearance.manualClapper,
             onChanged: controller.setManualClapper,
+          ),
+          Divider(color: palette.line, height: 18),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('馆藏排列方式', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 2),
+              Text('每行放几部作品', style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              Row(
+                children: <int>[1, 2, 3]
+                    .map((n) {
+                      final active = ref.watch(libraryLayoutProvider) == n;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: GestureDetector(
+                          key: Key('library-layout-$n'),
+                          onTap: () => ref
+                              .read(libraryLayoutProvider.notifier)
+                              .setColumns(n),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? palette.accent
+                                  : Colors.transparent,
+                              border: Border.all(
+                                color: active
+                                    ? palette.accent
+                                    : palette.borderStrong,
+                              ),
+                            ),
+                            child: Text(
+                              '$n 部/行',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: active
+                                    ? const Color(0xFFEAE5DA)
+                                    : palette.text,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    })
+                    .toList(growable: false),
+              ),
+            ],
           ),
         ],
       ),

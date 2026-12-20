@@ -31,6 +31,7 @@ class MetadataCandidate {
     this.totalEpisodes = 0,
     this.overview = '',
     this.rating,
+    this.isReleased = false,
     this.airWeekday,
     this.emblemId = 'star',
     this.externalUrl = '',
@@ -47,6 +48,9 @@ class MetadataCandidate {
   final int totalEpisodes;
   final String overview;
   final double? rating;
+
+  /// 豆瓣返回的完结/已上映标记
+  final bool isReleased;
   final int? airWeekday;
   final String emblemId;
 
@@ -59,7 +63,11 @@ class MetadataCandidate {
   }) {
     final epLabel = category == MediaCategories.movie
         ? '正片'
-        : (totalEpisodes > 0 ? 'EP.01' : '未开播');
+        : (totalEpisodes > 0
+              ? (isReleased
+                    ? '完结 · 全$totalEpisodes集'
+                    : '连载中 · 共$totalEpisodes集')
+              : '连载中');
     final meta = MediaMeta(
       year: year,
       emblemId: emblemId,

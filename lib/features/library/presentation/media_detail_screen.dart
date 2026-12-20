@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/reel_palette.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/utils/duration_formatter.dart';
+import '../../../core/utils/poster_cache.dart';
 import '../../../core/widgets/print_poster_art.dart';
 import '../../../core/widgets/reel_star.dart';
 import '../../../data/db/app_database.dart';
@@ -123,8 +124,19 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
       );
   }
 
+  static String _cleanTitleQuery(String raw) {
+    return raw
+        .replaceAll(RegExp(r'[\[【(（].*?[\]】)）]'), '')
+        .replaceAll(
+          RegExp(r'\s*(第\s*\d+\s*[集话期]|EP?\.?\s*\d+).*$', caseSensitive: false),
+          '',
+        )
+        .trim();
+  }
+
   Future<void> _searchMetadata(String rawQuery) async {
-    final query = rawQuery.trim();
+    final cleaned = _cleanTitleQuery(rawQuery);
+    final query = cleaned.isEmpty ? rawQuery.trim() : cleaned;
     if (query.isEmpty) return;
     setState(() {
       _loadingMeta = true;
@@ -165,27 +177,37 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
     try {
       final item = await ref.read(mediaDaoProvider).getById(widget.mediaId);
       if (item == null || !mounted) return;
+      final total = resolved.totalEpisodes > 0
+          ? resolved.totalEpisodes
+          : item.totalEpisodes;
+      final isMovie = resolved.category == MediaCategories.movie;
+      final epLabel = isMovie
+          ? '正片'
+          : (total > 0
+                ? (resolved.isReleased ? '完结 · 全$total集' : '连载中 · 共$total集')
+                : MediaMeta.parse(item.metaJson).epLabel);
       final meta = MediaMeta.parse(item.metaJson).copyWith(
         year: resolved.year,
         overview: resolved.overview,
         externalUrl: resolved.externalUrl,
         rating: resolved.rating,
+        epLabel: epLabel,
       );
+      var remotePoster = (resolved.posterUrl ?? '').trim();
+      if (remotePoster.isEmpty) {
+        remotePoster = (candidate.posterUrl ?? '').trim();
+      }
+      if (remotePoster.startsWith('//')) remotePoster = 'https:$remotePoster';
+      final cached = await cachePosterLocally(remotePoster);
+      final finalPoster =
+          cached ?? (remotePoster.isNotEmpty ? remotePoster : item.posterUrl);
       // 整行写回，避免只带部分字段的 companion 在 insertOnConflictUpdate 时丢必填列
       final companion = item
           .toCompanion(false)
           .copyWith(
             title: Value(resolved.title),
-            posterUrl: Value(() {
-              final p = (resolved.posterUrl ?? '').trim();
-              if (p.isEmpty) return item.posterUrl;
-              return p.startsWith('//') ? 'https:$p' : p;
-            }()),
-            totalEpisodes: Value(
-              resolved.totalEpisodes > 0
-                  ? resolved.totalEpisodes
-                  : item.totalEpisodes,
-            ),
+            posterUrl: Value(finalPoster),
+            totalEpisodes: Value(total),
             metaJson: Value(meta.toJsonString()),
             updatedAt: Value(DateTime.now().toUtc()),
           );
@@ -278,7 +300,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
 
   Future<void> _playSourceHit(MediaItem item, SourceSearchResult hit) async {
     var streamUrl = hit.streamUrl?.trim() ?? '';
-    if (streamUrl.isEmpty) {
+    if (streamUrl.isEmpty && hit.episodes.isEmpty) {
       // 非直链（分享页）：解析后进网页嗅探，嗅到流再起放映，避免空计时
       final pageUrl = await ref
           .read(sourceAggregatorProvider)
@@ -302,17 +324,117 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
     if (episodeIndex < 0 || episodeIndex >= hit.episodes.length) {
       episodeIndex = 0;
     }
-    if (hit.episodes.isNotEmpty) {
-      streamUrl = hit.episodes[episodeIndex].streamUrl;
+    await _launchWithHit(
+      item: item,
+      hit: hit,
+      episodeIndex: episodeIndex,
+      fallbackStreamUrl: streamUrl,
+    );
+  }
+
+  /// 用已解析的源起播某一集，并把源与分集直链写回 meta，供继续观看/选集复用
+  Future<void> _launchWithHit({
+    required MediaItem item,
+    required SourceSearchResult hit,
+    required int episodeIndex,
+    String? fallbackStreamUrl,
+  }) async {
+    final episodes = hit.episodes;
+    var idx = episodeIndex;
+    if (episodes.isNotEmpty && (idx < 0 || idx >= episodes.length)) idx = 0;
+    final streamUrl = episodes.isNotEmpty
+        ? episodes[idx].streamUrl
+        : (fallbackStreamUrl ?? hit.streamUrl?.trim() ?? '');
+    if (streamUrl.isEmpty) {
+      _toast('这条源没有可播放的直链');
+      return;
     }
+    final oldMeta = MediaMeta.parse(item.metaJson);
+    final savedMeta = oldMeta.copyWith(
+      sourceId: hit.sourceId,
+      sourceName: hit.sourceName,
+      episodes: episodes.isNotEmpty
+          ? episodes
+                .map((e) => MediaEpisode(label: e.label, url: e.streamUrl))
+                .toList(growable: false)
+          : <MediaEpisode>[
+              MediaEpisode(label: hit.episodeLabel, url: streamUrl),
+            ],
+      epLabel: episodes.isNotEmpty ? episodes.first.label : oldMeta.epLabel,
+    );
+    final updated = item
+        .toCompanion(false)
+        .copyWith(
+          metaJson: Value(savedMeta.toJsonString()),
+          currentEpisode: Value(idx + 1),
+          currentEpTitle: Value(
+            episodes.isNotEmpty ? episodes[idx].label : item.currentEpTitle,
+          ),
+          updatedAt: Value(DateTime.now().toUtc()),
+        );
+    await ref.read(mediaDaoProvider).upsertMedia(updated);
+    if (!mounted) return;
     await ReelPlaybackLauncher.launch(
       context: context,
       ref: ref,
       item: item,
       initialStreamUrl: streamUrl,
-      initialEpisodes: hit.episodes,
-      initialEpisodeIndex: episodeIndex,
+      initialEpisodes: episodes,
+      initialEpisodeIndex: idx,
     );
+  }
+
+  Future<void> _playEpisode(MediaItem item, MediaMeta meta, int index) async {
+    if (meta.episodes.isNotEmpty &&
+        index >= 0 &&
+        index < meta.episodes.length) {
+      final eps = meta.episodes
+          .map((e) => SourceEpisode(label: e.label, streamUrl: e.url))
+          .toList(growable: false);
+      final hit = SourceSearchResult(
+        sourceId: meta.sourceId ?? 'saved',
+        sourceName: meta.sourceName ?? '已记录源',
+        sourceType: VideoSourceType.ruleJson,
+        title: item.title,
+        episodeLabel: eps[index].label,
+        streamUrl: eps[index].streamUrl,
+        episodes: eps,
+      );
+      await _launchWithHit(item: item, hit: hit, episodeIndex: index);
+      return;
+    }
+    // 还没有记住源：现搜一个源再播这一集
+    setState(() {
+      _loadingSource = true;
+      _sourceHits = const <SourceSearchResult>[];
+    });
+    try {
+      final cleaned = _cleanTitleQuery(item.title);
+      final hits = await ref
+          .read(sourceAggregatorProvider)
+          .searchAllEnabled(cleaned.isEmpty ? item.title : cleaned);
+      if (!mounted) return;
+      setState(() {
+        _sourceHits = hits;
+        _loadingSource = false;
+      });
+      final playable = hits
+          .where((h) => h.episodes.length > index || h.isDirectPlayable)
+          .toList(growable: false);
+      if (playable.isEmpty) {
+        _toast('没有找到可播放第 ${index + 1} 集的源');
+        return;
+      }
+      await _launchWithHit(
+        item: item,
+        hit: playable.first,
+        episodeIndex: index,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingSource = false);
+      _toast('源搜索失败，请检查网络或源配置');
+    }
   }
 
   Future<void> _editMedia(MediaItem item) async {
@@ -672,6 +794,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
               _buildHeader(context, item, meta, appearance.posterPrintFilter),
               const SizedBox(height: 16),
               _buildActions(context, item),
+              _buildEpisodes(context, item, meta),
               const SizedBox(height: 20),
               _buildWatchRecords(context, item),
               const SizedBox(height: 20),
@@ -683,6 +806,80 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildEpisodes(BuildContext context, MediaItem item, MediaMeta meta) {
+    final palette = context.reelPalette;
+    List<String> labels;
+    var playableStored = false;
+    if (meta.episodes.isNotEmpty) {
+      labels = meta.episodes.map((e) => e.label).toList(growable: false);
+      playableStored = true;
+    } else if (item.category != MediaCategories.movie &&
+        item.totalEpisodes > 1) {
+      final n = item.totalEpisodes > 200 ? 200 : item.totalEpisodes;
+      labels = List<String>.generate(
+        n,
+        (i) => '第${(i + 1).toString().padLeft(2, '0')}集',
+      );
+    } else {
+      labels = const <String>[];
+    }
+    if (labels.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        key: const Key('media-detail-episodes'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            'EPISODES · 选集${playableStored && meta.sourceName != null ? ' · ${meta.sourceName}' : ''}',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 10,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w700,
+              color: palette.bronze,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: List<Widget>.generate(labels.length, (i) {
+              final active = item.currentEpisode == i + 1;
+              return GestureDetector(
+                key: Key('media-detail-ep-$i'),
+                onTap: () => _playEpisode(item, meta, i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? palette.accent.withValues(alpha: 0.18)
+                        : Colors.transparent,
+                    border: Border.all(
+                      color: active ? palette.accent : palette.borderStrong,
+                    ),
+                  ),
+                  child: Text(
+                    labels[i],
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: palette.text,
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
       ),
     );
   }

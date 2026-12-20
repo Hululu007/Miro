@@ -402,6 +402,7 @@ class MetadataService {
           rating: ratingMap != null
               ? _numToDouble(ratingMap['value']) ?? candidate.rating
               : candidate.rating,
+          isReleased: data['is_released'] == true,
           emblemId: ReelEmblems.forSeed(title).id,
           externalUrl: candidate.externalUrl,
         );

@@ -17,6 +17,9 @@ class MediaMeta {
     this.tags = const <String>[],
     this.externalUrl = '',
     this.rating,
+    this.sourceId,
+    this.sourceName,
+    this.episodes = const <MediaEpisode>[],
   });
 
   final String year;
@@ -33,6 +36,11 @@ class MediaMeta {
   final String externalUrl;
   final double? rating;
 
+  /// 上次播放使用的源与剧集直链（用于继续观看 / 详情页选集）
+  final String? sourceId;
+  final String? sourceName;
+  final List<MediaEpisode> episodes;
+
   MediaMeta copyWith({
     String? year,
     String? emblemId,
@@ -45,6 +53,9 @@ class MediaMeta {
     List<String>? tags,
     String? externalUrl,
     double? rating,
+    String? sourceId,
+    String? sourceName,
+    List<MediaEpisode>? episodes,
   }) {
     return MediaMeta(
       year: year ?? this.year,
@@ -58,6 +69,9 @@ class MediaMeta {
       tags: tags ?? this.tags,
       externalUrl: externalUrl ?? this.externalUrl,
       rating: rating ?? this.rating,
+      sourceId: sourceId ?? this.sourceId,
+      sourceName: sourceName ?? this.sourceName,
+      episodes: episodes ?? this.episodes,
     );
   }
 
@@ -92,6 +106,20 @@ class MediaMeta {
             const <String>[],
         externalUrl: (decoded['externalUrl'] as String?) ?? '',
         rating: (decoded['rating'] as num?)?.toDouble(),
+        sourceId: decoded['sourceId'] as String?,
+        sourceName: decoded['sourceName'] as String?,
+        episodes:
+            (decoded['episodes'] as List?)
+                ?.whereType<Map>()
+                .map(
+                  (m) => MediaEpisode(
+                    label: (m['label'] ?? '').toString(),
+                    url: (m['url'] ?? '').toString(),
+                  ),
+                )
+                .where((e) => e.url.isNotEmpty)
+                .toList(growable: false) ??
+            const <MediaEpisode>[],
       );
     } catch (_) {
       return const MediaMeta();
@@ -111,6 +139,12 @@ class MediaMeta {
       if (tags.isNotEmpty) 'tags': tags,
       if (externalUrl.isNotEmpty) 'externalUrl': externalUrl,
       if (rating != null) 'rating': rating,
+      if (sourceId != null) 'sourceId': sourceId,
+      if (sourceName != null) 'sourceName': sourceName,
+      if (episodes.isNotEmpty)
+        'episodes': episodes
+            .map((e) => <String, String>{'label': e.label, 'url': e.url})
+            .toList(growable: false),
     });
   }
 
@@ -134,4 +168,12 @@ class MediaMeta {
     if (currentEpisode <= 0) return '未开播';
     return 'EP.${currentEpisode.toString().padLeft(2, '0')}';
   }
+}
+
+/// 剧集直链条目（存于 metaJson，供继续观看 / 详情页选集）
+class MediaEpisode {
+  const MediaEpisode({required this.label, required this.url});
+
+  final String label;
+  final String url;
 }

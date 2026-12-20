@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,50 +24,6 @@ class WatchedScreen extends ConsumerStatefulWidget {
 class _WatchedScreenState extends ConsumerState<WatchedScreen> {
   String _category = '全部';
   String? _tag;
-
-  Future<void> _editTags(MediaItem item, MediaMeta meta) async {
-    final ctrl = TextEditingController(text: meta.tags.join('，'));
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ctx.reelPalette.surface,
-        title: Text('给《${item.title}》打标签'),
-        content: TextField(
-          key: const Key('watched-tags-input'),
-          controller: ctrl,
-          decoration: const InputDecoration(hintText: '逗号分隔，例如：治愈，二刷，神作'),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            key: const Key('watched-tags-save'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    );
-    if (saved != true) return;
-    final tags = ctrl.text
-        .split(RegExp(r'[,，、]'))
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toSet()
-        .toList(growable: false);
-    await ref
-        .read(mediaDaoProvider)
-        .upsertMedia(
-          MediaItemsCompanion(
-            id: Value(item.id),
-            metaJson: Value(meta.copyWith(tags: tags).toJsonString()),
-            updatedAt: Value(DateTime.now().toUtc()),
-          ),
-        );
-    if (mounted) setState(() {});
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -368,21 +323,6 @@ class _WatchedScreenState extends ConsumerState<WatchedScreen> {
                                                   color: palette.textMuted,
                                                 ),
                                               ),
-                                            ),
-                                          ),
-                                        ),
-                                        GestureDetector(
-                                          key: Key(
-                                            'watched-edit-tags-${item.id}',
-                                          ),
-                                          onTap: () => _editTags(item, meta),
-                                          child: Text(
-                                            meta.tags.isEmpty ? '+ 打标签' : '改标签',
-                                            style: TextStyle(
-                                              fontFamily: 'monospace',
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                              color: palette.accent,
                                             ),
                                           ),
                                         ),

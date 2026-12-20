@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,12 +25,27 @@ class PrintPosterArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget content;
-    if (posterUrl != null && posterUrl!.trim().isNotEmpty) {
+    final rawPoster = posterUrl?.trim() ?? '';
+    if (rawPoster.startsWith('/') || rawPoster.startsWith('file://')) {
+      content = Image.file(
+        File(
+          rawPoster.startsWith('file://')
+              ? Uri.parse(rawPoster).toFilePath()
+              : rawPoster,
+        ),
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _VectorPrintPoster(
+          posterKey: posterKey,
+          title: title,
+          subtitle: subtitle,
+        ),
+      );
+    } else if (rawPoster.isNotEmpty) {
       content = Image.network(
-        posterUrl!.trim(),
+        rawPoster,
         fit: BoxFit.cover,
         // 豆瓣图床校验 Referer/UA，不带就 418 只剩占位版画
-        headers: posterUrl!.contains('doubanio.com')
+        headers: rawPoster.contains('douban')
             ? const <String, String>{
                 'User-Agent':
                     'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) '
